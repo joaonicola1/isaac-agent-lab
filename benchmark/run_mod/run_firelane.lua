@@ -1,0 +1,121 @@
+-- Cardinal tears, grounded Isaac. Geometry is queried in the current room only.
+local policy = {id = "firelane-v1"}
+local steps = {
+    {1, 0, "right"}, {-1, 0, "left"}, {0, 1, "down"}, {0, -1, "up"},
+}
+
+local function axis(dx, dy)
+    if math.abs(dx) + math.abs(dy) < 2 then return nil end
+    if math.abs(dx) >= math.abs(dy) then return dx > 0 and "right" or "left" end
+    return dy > 0 and "down" or "up"
+end
+
+local function clearShot(room, from, target, reach)
+    local dx, dy = target.Position.X - from.X, target.Position.Y - from.Y
+    local horizontal = math.abs(dx) >= math.abs(dy)
+    local along = horizontal and math.abs(dx) or math.abs(dy)
+    local across = horizontal and math.abs(dy) or math.abs(dx)
+    if along < 1 or along > reach or across > math.max(4, math.min(12, target.Size)) then return end
+    local endpoint = horizontal and Vector(target.Position.X, from.Y) or Vector(from.X, target.Position.Y)
+    if room:CheckLine(from, endpoint, 3, 0, false, false) then return axis(dx, dy), along end
+end
+
+local function walkable(room, point)
+    return room:IsPositionInRoom(point, 9)
+        and room:GetGridCollisionAtPos(point) == GridCollisionClass.COLLISION_NONE
+end
+
+local function lane(room, point, enemies, reach)
+    local aim, distance, nearest = nil, math.huge, math.huge
+    for _, enemy in ipairs(enemies) do
+        nearest = math.min(nearest, (enemy.Position - point):Length())
+        local shot, along = clearShot(room, point, enemy, reach)
+        if shot and along < distance then aim, distance = shot, along end
+    end
+    return aim, nearest
+end
+
+local function route(room, player, enemies, reach)
+    local pos = player.Position
+    local start = room:GetGridIndex(pos)
+    local width, size = room:GetGridWidth(), room:GetGridSize()
+    local queue, seen, head = {{index=start}}, {[start]=true}, 1
+    while head <= #queue do
+        local node = queue[head]
+        head = head + 1
+        local center = room:GetGridPosition(node.index)
+        for _, enemy in ipairs(enemies) do
+            -- The final few units may be off the cell centre for a moving enemy.
+            local spots = {center, Vector(center.X, enemy.Position.Y), Vector(enemy.Position.X, center.Y)}
+            for _, spot in ipairs(spots) do
+                if room:GetGridIndex(spot) == node.index and walkable(room, spot)
+                    and clearShot(room, spot, enemy, reach) then
+                    local _, nearest = lane(room, spot, enemies, reach)
+                    if nearest >= 64 then
+                        local waypoint = node.first or spot
+                        if node.first then
+                            -- Centre on the corridor before turning around a corner.
+                            local home = room:GetGridPosition(start)
+                            if waypoint.X ~= home.X and math.abs(pos.Y - home.Y) > 6 then
+                                waypoint = Vector(pos.X, home.Y)
+                            elseif waypoint.Y ~= home.Y and math.abs(pos.X - home.X) > 6 then
+                                waypoint = Vector(home.X, pos.Y)
+                            end
+                        end
+                        local delta = waypoint - pos
+                        return axis(delta.X, delta.Y)
+                    end
+                end
+            end
+        end
+        for _, step in ipairs(steps) do
+            local index = node.index + step[1] + step[2] * width
+            if index >= 0 and index < size and not seen[index]
+                and math.abs(index % width - node.index % width) <= 1 then
+                local nextCenter = room:GetGridPosition(index)
+                if walkable(room, nextCenter) and room:CheckLine(center, nextCenter, 0, 0, false, false) then
+                    seen[index] = true
+                    queue[#queue + 1] = {index=index, first=node.first or nextCenter}
+                end
+            end
+        end
+    end
+end
+
+local function dodge(room, player, projectiles)
+    local earliest, incoming = 13, nil
+    for _, p in ipairs(projectiles) do
+        local delta, vel = p.Position - player.Position, p.Velocity - player.Velocity
+        local speed = vel:LengthSquared()
+        if speed > 0 then
+            local time = -delta:Dot(vel) / speed
+            if time >= 0 and time <= 12 and time < earliest and (delta + vel * time):Length() <= 24 then
+                earliest, incoming = time, p
+            end
+        end
+    end
+    if not incoming then return end
+    local best, choice = -math.huge, nil
+    for _, step in ipairs(steps) do
+        local trial = player.Position + Vector(step[1] * 22, step[2] * 22)
+        if walkable(room, trial) and room:CheckLine(player.Position, trial, 0, 0, false, false) then
+            local offset, v = trial - incoming.Position, incoming.Velocity
+            local t = math.max(0, math.min(12, offset:Dot(v) / math.max(v:LengthSquared(), 0.01)))
+            local separation = (offset - v * t):LengthSquared()
+            if separation > best then best, choice = separation, step[3] end
+        end
+    end
+    return choice
+end
+
+function policy.decide(room, player, enemies, projectiles)
+    local reach = math.max(32, player.TearRange - 12)
+    local shot, nearest = lane(room, player.Position, enemies, reach)
+    local evade = dodge(room, player, projectiles)
+    if evade then return evade, shot, "dodge" end
+    if shot and nearest >= 64 then return nil, shot, "aligned" end
+    local walk = #enemies > 0 and route(room, player, enemies, reach) or nil
+    return walk, shot, walk and "reposition" or "search"
+end
+
+return policy

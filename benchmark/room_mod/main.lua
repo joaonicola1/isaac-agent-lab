@@ -1,0 +1,217 @@
+local mod = RegisterMod("Isaac Agent Room Pilot", 1)
+local game = Game()
+local json = require("json")
+local phase, age, attempt = "off", 0, 0
+local goal, timeout = 12, 900
+local variant, roomKey, roomName, move, shoot
+local A = ButtonAction
+local autoStart = false
+local firelane = include("firelane")
+local activePolicy = firelane.id
+local policyTicks
+local walks = {left=A.ACTION_LEFT, right=A.ACTION_RIGHT, up=A.ACTION_UP, down=A.ACTION_DOWN}
+local shots = {left=A.ACTION_SHOOTLEFT, right=A.ACTION_SHOOTRIGHT, up=A.ACTION_SHOOTUP, down=A.ACTION_SHOOTDOWN}
+local variants, condition, fixedVariant = {}, 1, false
+local projectileKeys, projectileCount, projectilePeak
+local obstaclesByType = {}
+for name, id in pairs(GridEntityType) do
+    if name:match("^GRID_ROCK") or name == "GRID_PIT" or name == "GRID_POOP" or name == "GRID_TNT" then
+        obstaclesByType[id] = name
+    end
+end
+
+local function roomObstacles(room)
+    local counts, total = {}, 0
+    for i = 0, room:GetGridSize() - 1 do
+        local grid = room:GetGridEntity(i)
+        local name = grid and obstaclesByType[grid:GetType()]
+        if name and grid.CollisionClass ~= GridCollisionClass.COLLISION_NONE then
+            counts[name] = (counts[name] or 0) + 1
+            total = total + 1
+        end
+    end
+    return counts, total
+end
+
+local function change(nextPhase)
+    phase, age, move, shoot = nextPhase, 0, nil, nil
+end
+
+local function log(kind, extra)
+    extra.event, extra.attempt, extra.wall_ms = kind, attempt, Isaac.GetTime()
+    extra.policy = activePolicy
+    Isaac.DebugString("ISAAC_BENCH " .. json.encode(extra))
+end
+
+local function note(message)
+    Isaac.DebugString("ROOM_PILOT " .. message)
+end
+
+local function gotoRoom()
+    change("arriving")
+    Isaac.ExecuteCommand("goto d." .. tostring(variant))
+end
+
+local function startPilot(arguments)
+    if phase ~= "off" then return end
+    if (arguments or ""):match("^%s*legacy%f[%W]") then activePolicy = "legacy" end
+    for id in (arguments or ""):gmatch("%d+") do variants[#variants + 1] = tonumber(id) end
+    fixedVariant = #variants > 0
+    variant = variants[condition] or 1
+    change("initial")
+    note("armed")
+    note("measure d." .. variant)
+end
+
+mod:AddCallback(ModCallbacks.MC_EXECUTE_CMD, function(_, command, arguments)
+    if command == "isaacpilot" then startPilot(arguments) end
+end)
+
+mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
+    if continued then return end
+    if autoStart then
+        startPilot(type(autoStart) == "string" and autoStart or "")
+    end
+end)
+
+local function direction(dx, dy, left, right, up, down)
+    if dx == 0 and dy == 0 then return nil end
+    if math.abs(dx) >= math.abs(dy) then return dx > 0 and right or left end
+    return dy > 0 and down or up
+end
+
+local function decide(player)
+    move, shoot = nil, nil
+    local nearest, threatTime, threatMiss = math.huge, math.huge, math.huge
+    local threatMove, hostile = nil, 0
+    local enemies, projectiles = {}, {}
+    for _, entity in ipairs(Isaac.GetRoomEntities()) do
+        if entity.Type == EntityType.ENTITY_PROJECTILE then
+            local projectile = entity:ToProjectile()
+            if not projectile:HasProjectileFlags(ProjectileFlags.CANT_HIT_PLAYER) then
+                hostile = hostile + 1
+                local key = tostring(entity.Index) .. ":" .. tostring(entity.InitSeed)
+                if not projectileKeys[key] then
+                    projectileKeys[key] = true
+                    projectileCount = projectileCount + 1
+                end
+            end
+        end
+        local screen = Isaac.WorldToScreen(entity.Position + entity.PositionOffset)
+        if entity.Visible and entity.Color.A > 0 and entity:GetSprite().Color.A > 0
+            and screen.X >= 0 and screen.Y >= 0 and screen.X < Isaac.GetScreenWidth()
+            and screen.Y < Isaac.GetScreenHeight() then
+            local delta = entity.Position - player.Position
+            if entity:IsActiveEnemy(false) and not entity:HasEntityFlags(EntityFlag.FLAG_FRIENDLY) then
+                if activePolicy == firelane.id then enemies[#enemies + 1] = entity end
+                local distance = delta:Length()
+                if distance < nearest then
+                    nearest = distance
+                    shoot = direction(delta.X, delta.Y, A.ACTION_SHOOTLEFT, A.ACTION_SHOOTRIGHT, A.ACTION_SHOOTUP, A.ACTION_SHOOTDOWN)
+                    move = nil
+                    if distance < 80 then
+                        move = direction(-delta.X, -delta.Y, A.ACTION_LEFT, A.ACTION_RIGHT, A.ACTION_UP, A.ACTION_DOWN)
+                    end
+                end
+            elseif entity.Type == EntityType.ENTITY_PROJECTILE then
+                if activePolicy == firelane.id and not entity:ToProjectile():HasProjectileFlags(ProjectileFlags.CANT_HIT_PLAYER) then
+                    projectiles[#projectiles + 1] = entity
+                end
+                local vel = entity.Velocity - player.Velocity
+                local speed = vel:LengthSquared()
+                if speed > 0 then
+                    local t = -delta:Dot(vel) / speed
+                    local miss = (delta + vel * t):Length()
+                    if t >= 0 and t <= 12 and miss <= 24 and (t < threatTime or (t == threatTime and miss < threatMiss)) then
+                        local side = -delta.X * vel.Y + delta.Y * vel.X > 0 and -1 or 1
+                        threatTime, threatMiss = t, miss
+                        threatMove = direction(-vel.Y * side, vel.X * side, A.ACTION_LEFT, A.ACTION_RIGHT, A.ACTION_UP, A.ACTION_DOWN)
+                    end
+                end
+            end
+        end
+    end
+    projectilePeak = math.max(projectilePeak, hostile)
+    if activePolicy == firelane.id then
+        local walk, shot, mode = firelane.decide(game:GetRoom(), player, enemies, projectiles)
+        move, shoot = walks[walk], shots[shot]
+        policyTicks[mode] = policyTicks[mode] + 1
+        return
+    end
+    if threatMove then move = threatMove end
+end
+
+mod:AddCallback(ModCallbacks.MC_INPUT_ACTION, function(_, entity, hook, action)
+    if phase ~= "combat" or not entity or not entity:ToPlayer() or action < 0 or action > 7 then return end
+    local chosen = action == move or action == shoot
+    if hook == InputHook.GET_ACTION_VALUE then return chosen and 1.0 or 0.0 end
+    return chosen
+end)
+
+local function fightStart()
+    local desc = game:GetLevel():GetCurrentRoomDesc().Data
+    local seed = game:GetSeeds():GetStartSeedString()
+    local level = game:GetLevel()
+    local key = string.format("%s:%d:%d:d.%d", seed, level:GetStage(), level:GetStageType(), desc.Variant)
+    if roomKey and roomKey ~= key then
+        note("abort: room changed from " .. roomKey .. " to " .. key)
+        change("done")
+        return
+    end
+    roomKey, roomName = key, desc.Name
+    attempt = attempt + 1
+    change("combat")
+    projectileKeys, projectileCount, projectilePeak = {}, 0, 0
+    policyTicks = {aligned=0, dodge=0, reposition=0, search=0}
+    local grid, obstacles = roomObstacles(game:GetRoom())
+    log("start", {room=roomKey, name=roomName, enemies=game:GetRoom():GetAliveEnemiesCount(), grid=grid, obstacles=obstacles,
+                  player_type=Isaac.GetPlayer(0):GetPlayerType(), difficulty=game.Difficulty})
+    if attempt == goal + 1 then
+        note("closed d." .. variant)
+        if variants[condition + 1] then
+            condition = condition + 1
+            variant, roomKey, attempt = variants[condition], nil, 0
+            note("measure d." .. variant)
+            change("reset")
+        else
+            note("complete")
+            change("done")
+        end
+    end
+end
+
+mod:AddCallback(ModCallbacks.MC_POST_UPDATE, function()
+    if phase == "off" or phase == "done" then return end
+    age = age + 1
+    local room, player = game:GetRoom(), Isaac.GetPlayer(0)
+    if phase == "initial" and age >= 8 then
+        gotoRoom()
+    elseif phase == "arriving" then
+        local data = game:GetLevel():GetCurrentRoomDesc().Data
+        if age >= 3 and data and data.Variant == variant and not room:IsClear() and room:GetAliveEnemiesCount() > 0 then
+            fightStart()
+        elseif age == 45 then
+            if fixedVariant or attempt > 0 or variant >= 30 then
+                note("abort: unable to reload combat room " .. variant)
+                change("done")
+            else
+                variant = variant + 1
+                gotoRoom()
+            end
+        end
+    elseif phase == "combat" then
+        if room:IsClear() or player:IsDead() or age >= timeout then
+            local outcome = room:IsClear() and "clear" or (player:IsDead() and "death" or "timeout")
+            log("end", {outcome=outcome, ticks=age, hostile_projectiles=projectileCount,
+                        peak_projectiles=projectilePeak, policy_ticks=policyTicks})
+            -- Revive only after recording a terminal death, for the following trial.
+            if player:IsDead() then player:Revive() end
+            change("reset")
+        else
+            decide(player)
+        end
+    elseif phase == "reset" and age >= 3 then
+        player:AddHearts(player:GetMaxHearts() - player:GetHearts())
+        gotoRoom()
+    end
+end)

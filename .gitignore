@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+/.venv/
+/captures/
+/benchmark/captures/
+/work/
+/saves/
+*.dat
+*.sav
+*.log
+!/examples/synthetic.log
+/training/pid.txt
+/training/eval_pid.txt
+/training/status.json
+/training/best_model.json
+/exemplo.csv

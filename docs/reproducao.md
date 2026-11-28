@@ -1,0 +1,58 @@
+# Reprodução local
+
+## Replay, classificação e testes
+
+Execute na raiz do repositório com Python 3.10 ou superior. O replay e os testes Python usam a biblioteca padrão.
+
+```powershell
+python replay.py examples/synthetic.log --actions
+python train_offline.py
+python -m training.evaluate_batches
+python -m unittest discover -s tests -v
+python -m unittest discover -s evaluation -v
+python -m unittest discover -s benchmark -v
+```
+
+O treino grava o modelo v1 em `training/best_model.json`. A avaliação lê esse arquivo e atualiza o [painel por cenário](../training/generalization_summary.md). Para testar o código Lua e seus callbacks com o runtime Lua 5.3 usado na CI:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python -m pip install lupa==2.8
+.\.venv\Scripts\python tests/check_lua.py
+.\.venv\Scripts\python tests/check_benchmark_lua.py
+```
+
+O primeiro comando de teste compara os eventos emitidos pelo mod com a captura de exemplo e verifica seis desfechos. O segundo executa as asserções de linha de tiro, navegação, baús e auditoria. Com o jogo instalado, `tests/check_lua.py --json-lua` também aceita o caminho para `resources/scripts/json.lua`.
+
+## Captura no jogo
+
+1. Localize a instalação com `python probe_steam.py`. Use `--steam-root` para indicar outra raiz Steam. O argumento `--log` permite consultar a versão registrada em um log local.
+2. Com o jogo fechado, copie a pasta [isaac_agent_telemetry](../mod/isaac_agent_telemetry/main.lua) para `mods` e ative **Isaac Agent Telemetry** no menu. Abra uma partida nova de Isaac solo no Normal.
+3. Para medir uma sala, instale também o [mod de piloto](../benchmark/room_mod/main.lua) em uma pasta própria dentro de `mods`. No Basement I, use `isaacpilot legacy 1` para o piloto, `isaacpilot legacy 73 2` para a comparação original e `isaacpilot 73` em uma sessão nova para a política de linha de tiro. Para repetir a comparação, use a seed de desenvolvimento `16YT Q0HZ`.
+4. Para uma [partida natural](../benchmark/NATURAL_RUN.md), instale o controlador natural e o [observador independente](../benchmark/run_audit_mod/main.lua). No ensaio de baús, use a versão [run_mod_v2](../benchmark/CHEST_LOOT.md) como controlador único. Comece uma nova partida com os mods ativos.
+5. Ao encerrar, copie o `log.txt` antes de abrir novamente o jogo. Em Windows, consulte a pasta `My Games\Binding of Isaac Repentance+` nos Documentos do usuário. Em Repentance, ajuste o nome da pasta.
+
+O leitor usa o marcador `ISAAC_AGENT` seguido de JSON. Uma captura íntegra de sala limpa contém `start → room → combat → clear` e um `end` por tentativa. Um fim de arquivo sem evento terminal fica como `incomplete`. O evento `obs` confere posições e velocidades da sala na primeira atualização e a cada três ticks. `hp_loss` mede o decréscimo observado de meios corações vermelhos e de alma, incluindo gastos de vida.
+
+Passe o caminho da sua captura para a ferramenta correspondente:
+
+```powershell
+python replay.py $captura --actions
+python replay.py $captura --wall-seconds $duracao
+python benchmark/room_rate.py $logPiloto
+python benchmark/room_pressure.py $logAnterior $logNovo
+python benchmark/run_audit.py $logPartida
+```
+
+Em uma janela de telemetria sem piloto, a taxa é `3.600 × combates iniciados ÷ segundos de parede`. Cronometre de ponta a ponta, incluindo pausas, cargas e reinícios. O piloto tem marcadores próprios de tentativa e usa o primeiro início até o próximo início após o último ciclo completo.
+
+## Protocolo de comparação
+
+O comparador espera 100 seeds por padrão, uma tentativa por seed e por agente. Use Isaac solo, Normal e as mesmas condições. A vitória exige a morte de Mom em Depths II ou variante elegível, incluindo XL. O placar de vitória é `10.000 − 100 × meios corações perdidos − piso(ticks / 30)`. A classificação compara vitórias primeiro. Em empate, compara a mediana da diferença de placar nas seeds que ambos venceram. O avaliador gerencia o manifesto de seeds reservadas.
+
+Para verificar a interface com as duas seeds fictícias, exporte um CSV novo e compare-o consigo mesmo. O resultado esperado é empate e uma vitória comum.
+
+```powershell
+python replay.py examples/synthetic.log --csv exemplo.csv
+python evaluation/compare.py exemplo.csv exemplo.csv --seeds 2
+```
