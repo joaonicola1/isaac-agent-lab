@@ -1,5 +1,23 @@
 # Experimentos
 
+## Diagnóstico das mudanças de esquiva
+
+A captura original registrou 402 mudanças de movimento da V2 em relação à V1. Ela guarda totais por tentativa, sem o tick de cada mudança ou a fonte de cada dano. Dos cinco meios corações adicionais da V2, quatro vieram da d.75. Nessa sala, a V1 perdeu dois meios corações em todas as tentativas e a V2 perdeu quatro em duas tentativas.
+
+Um diagnóstico separado repetiu seis tentativas da V2 na d.75 com o mesmo cenário e seed, acrescentando o rastreio por tick. Houve 205 mudanças e 11 débitos de vida. Todos os 11 coincidiram com um único callback de dano cujo agente era uma Attack Fly (tipo 18); nenhum teve um projétil como fonte. Cinco ocorreram antes da primeira mudança da tentativa. Só um ocorreu de um a oito ticks após uma mudança, janela que cobriu 736 de 4.999 ticks (14,7%). A proximidade temporal não sustenta atribuir o dano à preferência de mira. O padrão de contato motivou testar uma defesa que também dispara quando não há projéteis próximos.
+
+### Reteste da esquiva de contato
+
+A V3 prevê contato nos próximos seis ticks e considera uma saída que melhore a separação sem atravessar a grade ou piorar a proteção contra projéteis além da margem prevista. O A/B comparou V2 e V3 em d.74 e d.75, na mesma seed `16YT Q0HZ`, com quatro Clotties extras, três corações iniciais, áudio desligado e seis tentativas por versão em cada sala.
+
+| Sala | Limpezas V2 / V3 | Dano total V2 / V3 (meios corações) | Dano por contato V2 / V3 | Dano por projétil V2 / V3 | Mediana até o próximo impacto V2 / V3 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| d.74 | 1/6 · 1/6 | 10 · 5 | 2 · 1 | 8 · 4 | 24 · 28 ticks |
+| d.75 | 6/6 · 6/6 | 14 · 4 | 11 · 1 | 3 · 3 | 16 · 12 ticks |
+| Total | 7/12 · 7/12 | 24 · 9 | 13 · 2 | 11 · 7 | — |
+
+A V3 mudou 74 decisões em relação à V2, quatro na d.74 e 70 na d.75. Não houve mortes. As medianas são estimativas Kaplan–Meier desde a perda da linha, incluindo episódios que terminaram antes de um impacto como censurados. Na d.75, o contato com Attack Fly caiu de nove para um meio coração e o contato com Clotty caiu de dois para zero. Na d.74, a redução observada veio principalmente de projéteis, e a camada de contato interveio pouco. O A/B usa duas salas e uma seed, com variação nos combates reiniciados. [Comando de reprodução](reproducao.md#comparação-da-busca-de-esquiva)
+
 ## Preferência por manter linha de tiro
 
 Comparamos a busca anterior (V1) com uma variante que prefere preservar a mira entre esquivas previstas como seguras (V2). Usamos d.74 e d.75 com os mesmos quatro Clotties adicionais, seed `16YT Q0HZ`, três corações, seis tentativas por versão em cada sala, um processo e áudio desligado.

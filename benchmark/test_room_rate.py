@@ -87,6 +87,20 @@ class RoomRateTest(unittest.TestCase):
         aim_log[1] = aim_log[1].replace('"aim_overrides": 0', '"aim_overrides": 1')
         with self.assertRaisesRegex(ValueError, "busca anterior"):
             measure_ab(aim_log, challenger=v2)
+
+        v3 = "firelane-short-search-contact-v3"
+        contact_log = []
+        for line in aim_log:
+            event = json.loads(line.partition(MARKER)[2])
+            event["policy"] = v3 if event["policy"] == v2 else v2
+            if event["event"] == "end":
+                event["contact_overrides"] = int(event["policy"] == v3)
+            contact_log.append(MARKER + json.dumps(event))
+        contact_result = measure_ab(contact_log, challenger=v3)
+        self.assertEqual([block["contact_overrides"] for block in contact_result], [0, 6, 6, 0])
+        contact_log[1] = contact_log[1].replace('"contact_overrides": 0', '"contact_overrides": 1')
+        with self.assertRaisesRegex(ValueError, "camada de contato"):
+            measure_ab(contact_log, challenger=v3)
         with self.assertRaisesRegex(ValueError, "vida inicial diferente"):
             measure_ab([lines[0].replace('"starting_hp": 6', '"starting_hp": 5'), *lines[1:]])
 
