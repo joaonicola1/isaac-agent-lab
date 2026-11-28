@@ -9,6 +9,8 @@ local autoStart = false
 local firelane = include("firelane")
 local threatGate = include("threat_gate")
 local shortSearch = include("short_search")
+local aimTrace = include("aim_trace")
+local aimState
 local activePolicy = firelane.id
 local policyTicks, modelRejections, modelQueries, previousHealth, healthLoss
 local motionOverrides
@@ -158,6 +160,8 @@ local function decide(player)
             game:GetRoom(), player, enemies, projectiles, gate, search
         )
         move, shoot = walks[walk], shots[shot]
+        -- firelane's returned shot already verifies a visible in-range enemy and a clear cardinal ray.
+        aimTrace.decision(aimState, age, shot ~= nil, mode == "dodge")
         policyTicks[mode] = policyTicks[mode] + 1
         modelRejections = modelRejections + rejected
         modelQueries = modelQueries + queries
@@ -166,6 +170,13 @@ local function decide(player)
     end
     if threatMove then move = threatMove end
 end
+
+mod:AddPriorityCallback(ModCallbacks.MC_ENTITY_TAKE_DMG, CallbackPriority.LATE, function(_, target, amount, flags, source)
+    if phase == "combat" and aimState and aimTrace.isPlayerTearHit(target, amount, flags, source, Isaac.GetPlayer(0)) then
+        aimTrace.hit(aimState, age)
+    end
+    -- Leave the engine's damage and subsequent callbacks unchanged.
+end)
 
 mod:AddCallback(ModCallbacks.MC_INPUT_ACTION, function(_, entity, hook, action)
     if phase ~= "combat" or not entity or not entity:ToPlayer() or action < 0 or action > 7 then return end
@@ -195,6 +206,7 @@ local function fightStart()
     policyTicks = {aligned=0, dodge=0, reposition=0, search=0}
     previousHealth, healthLoss, modelRejections, modelQueries = health(Isaac.GetPlayer(0)), 0, 0, 0
     motionOverrides = 0
+    aimState = activePolicy ~= "legacy" and aimTrace.new() or nil
     local grid, obstacles = roomObstacles(game:GetRoom())
     log("start", {room=roomKey, name=roomName, enemies=game:GetRoom():GetAliveEnemiesCount(), grid=grid, obstacles=obstacles,
                   player_type=Isaac.GetPlayer(0):GetPlayerType(), difficulty=game.Difficulty, starting_hp=previousHealth})
@@ -240,7 +252,8 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE, function()
             local outcome = room:IsClear() and "clear" or (player:IsDead() and "death" or "timeout")
             log("end", {outcome=outcome, ticks=age, hostile_projectiles=projectileCount,
                         peak_projectiles=projectilePeak, policy_ticks=policyTicks, hp_loss=healthLoss,
-                        model_rejections=modelRejections, model_queries=modelQueries, motion_overrides=motionOverrides})
+                        model_rejections=modelRejections, model_queries=modelQueries, motion_overrides=motionOverrides,
+                        aim_trace=aimState and aimTrace.finish(aimState, age, json.EMPTY_ARRAY)})
             -- Revive only after recording a terminal death, for the following trial.
             if player:IsDead() then player:Revive() end
             change("reset")

@@ -14,6 +14,7 @@ import argparse
 from collections import Counter
 import json
 from pathlib import Path
+from statistics import median
 
 
 MARKER = "ISAAC_BENCH "
@@ -75,7 +76,62 @@ def measure_records(events):
             "attempts_per_hour": count * 3_600_000 / elapsed_ms}
 
 
-def measure_ab(lines, challenger="firelane-threat-ab-v1"):
+def summarize_aim(ends):
+    decision_ticks = line_ticks = tear_hits = censored_line = censored_hit = hits_before_line = 0
+    observed_without_line = 0
+    line_durations, hit_delays = [], []
+    for event in ends:
+        trace = event.get("aim_trace")
+        if not isinstance(trace, dict) or trace.get("version") != 1:
+            raise ValueError("rastreio da mira ausente ou incompatível")
+        total, aligned, hits = (trace.get(key) for key in ("decision_ticks", "line_ticks", "tear_hits"))
+        stop = event.get("ticks")
+        if (any(type(n) is not int or n < 0 for n in (total, aligned, hits, stop))
+                or aligned > total or total != stop - 1 or not isinstance(trace.get("episodes"), list)):
+            raise ValueError("contadores inválidos no rastreio da mira")
+        decision_ticks += total
+        line_ticks += aligned
+        tear_hits += hits
+        last_loss = 0
+        for episode in trace["episodes"]:
+            if not isinstance(episode, dict):
+                raise ValueError("episódio de mira inválido")
+            loss, recovery, hit, hit_id = (episode.get(key) for key in (
+                "loss_tick", "recovery_tick", "hit_tick", "hit_id",
+            ))
+            if type(loss) is not int or not last_loss < loss < stop or episode.get("stop_tick") != stop:
+                raise ValueError("limites inválidos no episódio de mira")
+            last_loss = loss
+            if recovery is None:
+                censored_line += 1
+                observed_without_line += stop - loss
+            elif type(recovery) is int and loss < recovery < stop:
+                line_durations.append(recovery - loss)
+                observed_without_line += recovery - loss
+            else:
+                raise ValueError("recuperação fora do episódio de mira")
+            if hit is None and hit_id is None:
+                censored_hit += 1
+            elif type(hit) is int and loss <= hit <= stop and type(hit_id) is int and 1 <= hit_id <= hits:
+                hit_delays.append(hit - loss)
+                hits_before_line += recovery is None or hit < recovery
+            else:
+                raise ValueError("acerto fora do episódio de mira")
+    return {
+        "decision_ticks": decision_ticks,
+        "line_ticks": line_ticks,
+        "tear_hits": tear_hits,
+        "episodes": len(line_durations) + censored_line,
+        "observed_without_line_ticks": observed_without_line,
+        "line_censored": censored_line,
+        "median_line_recovery_ticks": median(line_durations) if line_durations else None,
+        "hit_censored": censored_hit,
+        "hits_before_line": hits_before_line,
+        "median_next_hit_ticks": median(hit_delays) if hit_delays else None,
+    }
+
+
+def measure_ab(lines, challenger="firelane-threat-ab-v1", *, aim=False):
     blocks = {}
     for event in records(lines):
         condition = event.get("condition")
@@ -126,6 +182,8 @@ def measure_ab(lines, challenger="firelane-threat-ab-v1"):
                 raise ValueError("a regra de referência registrou mudanças de movimento")
             result["motion_overrides"] = sum(overrides)
             result["attempts_with_overrides"] = sum(count > 0 for count in overrides)
+        if aim:
+            result["aim"] = summarize_aim(ends)
         summary.append(result)
     rooms = [result["room"] for result in summary]
     if rooms[0] != rooms[1] or rooms[2] != rooms[3] or rooms[0] == rooms[2]:
@@ -141,11 +199,12 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--ab", action="store_true", help="resume os quatro blocos do comando isaacpilot ab")
     mode.add_argument("--search-ab", action="store_true", help="resume os quatro blocos do comando isaacpilot searchab")
+    mode.add_argument("--aim-ab", action="store_true", help="resume o A/B da busca com rastreio de mira")
     args = parser.parse_args()
     try:
         with args.log.open(encoding="utf-8-sig", errors="replace") as stream:
-            if args.search_ab:
-                result = measure_ab(stream, challenger="firelane-short-search-v1")
+            if args.search_ab or args.aim_ab:
+                result = measure_ab(stream, challenger="firelane-short-search-v1", aim=args.aim_ab)
             elif args.ab:
                 result = measure_ab(stream)
             else:
