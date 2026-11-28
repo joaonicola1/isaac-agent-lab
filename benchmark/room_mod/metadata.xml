@@ -1,0 +1,6 @@
+<metadata>
+  <name>Isaac Agent Room Pilot</name>
+  <directory>isaac_agent_room_pilot</directory>
+  <description>Local benchmark of repeated native room combat. Only runs when armed.</description>
+  <version>0.1</version>
+</metadata>

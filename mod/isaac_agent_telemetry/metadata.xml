@@ -1,0 +1,6 @@
+<metadata>
+  <name>Isaac Agent Telemetry</name>
+  <directory>isaac_agent_telemetry</directory>
+  <description>Read-only room observations and attempt events for local replay.</description>
+  <version>0.1.0</version>
+</metadata>

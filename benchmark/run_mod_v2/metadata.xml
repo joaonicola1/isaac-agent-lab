@@ -1,0 +1,6 @@
+<metadata>
+  <name>Isaac Agent Natural Run v2</name>
+  <directory>isaac_agent_natural_run_v2</directory>
+  <description>Local controller with a visible-chest collection policy.</description>
+  <version>0.2</version>
+</metadata>

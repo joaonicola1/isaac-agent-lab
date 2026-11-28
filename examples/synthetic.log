@@ -1,0 +1,15 @@
+[INFO] - Synthetic callback fixture, not gameplay.
+[INFO] - ISAAC_AGENT {"event":"start","ms":0,"seed":"FIXT 0001","seq":1,"tick":0,"v":1,"visit":0}
+[INFO] - ISAAC_AGENT {"event":"room","ms":0,"seq":2,"tick":0,"v":1,"visit":1}
+[INFO] - ISAAC_AGENT {"entities":[],"event":"obs","ms":34,"player":{"vx":0,"vy":0,"x":100,"y":100},"seq":3,"tick":1,"v":1,"visit":1}
+[INFO] - ISAAC_AGENT {"event":"room","ms":34,"seq":4,"tick":1,"v":1,"visit":2}
+[INFO] - ISAAC_AGENT {"event":"combat","ms":34,"seq":5,"tick":1,"v":1,"visit":2}
+[INFO] - ISAAC_AGENT {"event":"hp_loss","ms":68,"seq":6,"tick":2,"units":1,"v":1,"visit":2}
+[INFO] - ISAAC_AGENT {"entities":[{"kind":"enemy","vx":0,"vy":0,"x":150,"y":100},{"kind":"projectile","vx":-5,"vy":0,"x":132,"y":100}],"event":"obs","ms":102,"player":{"vx":0,"vy":0,"x":100,"y":100},"seq":7,"tick":3,"v":1,"visit":2}
+[INFO] - ISAAC_AGENT {"event":"clear","ms":102,"seq":8,"tick":3,"v":1,"visit":2}
+[INFO] - ISAAC_AGENT {"event":"end","ms":102,"reason":"mom","seq":9,"tick":3,"v":1,"visit":2}
+[INFO] - ISAAC_AGENT {"event":"start","ms":0,"seed":"FIXT 0002","seq":1,"tick":0,"v":1,"visit":0}
+[INFO] - ISAAC_AGENT {"event":"room","ms":0,"seq":2,"tick":0,"v":1,"visit":1}
+[INFO] - ISAAC_AGENT {"event":"combat","ms":0,"seq":3,"tick":0,"v":1,"visit":1}
+[INFO] - ISAAC_AGENT {"entities":[{"kind":"enemy","vx":0,"vy":0,"x":150,"y":100}],"event":"obs","ms":34,"player":{"vx":0,"vy":0,"x":100,"y":100},"seq":4,"tick":1,"v":1,"visit":1}
+[INFO] - ISAAC_AGENT {"event":"end","ms":34,"reason":"death","seq":5,"tick":1,"v":1,"visit":1}

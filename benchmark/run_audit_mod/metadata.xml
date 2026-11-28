@@ -1,0 +1,6 @@
+<metadata>
+  <name>Isaac Agent Run Audit</name>
+  <directory>isaac_run_audit</directory>
+  <description>Read-only run, room, resource and collectible audit for a solo run.</description>
+  <version>0.1</version>
+</metadata>

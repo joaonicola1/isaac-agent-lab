@@ -1,0 +1,26 @@
+# Experimentos
+
+## Combate no motor
+
+Os lotes foram executados em Repentance+ v1.9.7.20.J514, build Steam 26934614, com Isaac solo no Normal. Cada lote mede 12 ciclos consecutivos, incluindo os resets. O limite por tentativa foi de 900 atualizações, cerca de 30 s.
+
+| Basement I | Política | Limpezas | Timeouts | Janela | Tentativas/h |
+| --- | --- | ---: | ---: | ---: | ---: |
+| d.1, piloto | Mira, recuo e esquiva | 10/12 | 2 | 119,952 s | 360,14 |
+| d.2, 38 obstáculos | Mira, recuo e esquiva | 10/12 | 2 | 132,371 s | 326,36 |
+| d.73, quatro Horfs | Mira, recuo e esquiva | 0/12 | 12 | 366,318 s | 117,93 |
+| d.73, quatro Horfs | Reposicionamento para linha de tiro | 12/12 | 0 | 161,169 s | 268,04 |
+
+As duas condições da d.73 usaram a seed `16YT Q0HZ` e 12 células de rocha. A mediana por ciclo passou de 30,517 s para 12,791 s. A comparação usa uma condição histórica na mesma sala e seed. O RNG avançou entre reentradas e os valores horários extrapolam janelas curtas. O [controlador de linha de tiro](../benchmark/room_mod/firelane.lua) procura uma posição alcançável para alinhar o tiro horizontal ou vertical.
+
+## Partida natural
+
+O [controlador de navegação](../benchmark/NATURAL_RUN.md) visitou 9 salas distintas em 11 entradas, limpou 4 salas e morreu contra **Dingle, no Basement I**, em 1 min 52,5 s. A auditoria confirmou **Strange Attractor**, **3 moedas** e **2 chaves**. O jogo sorteou a seed `38X1 2J69`. A partida começou com três corações vermelhos e uma bomba, preservada até o fim.
+
+## Baús
+
+Em um ensaio controlado do [controlador de baús](../benchmark/CHEST_LOOT.md), um baú dourado livre abriu e o saldo de chaves passou de 1 para 0. No cenário com anel de rochas, a bomba quebrou rochas. A auditoria registrou a destruição da rocha-alvo e o encerramento por caminho ainda bloqueado, sem confirmação de abertura. O ensaio confirma a abertura no cenário livre e apenas a etapa de desobstrução no cenário com anel.
+
+## Classificação sintética
+
+A regressão logística v1 obteve **86,23%** de acurácia em 3.000 exemplos de validação, após aprender em 9.000 exemplos. A classe majoritária escolhida no treino acertou **59,00%** na mesma validação. Cada exemplo sorteia a posição relativa e a velocidade de um único projétil e aplica uma regra matemática de rótulo binário. O painel varia a escala da velocidade e, com `count`, o limiar da regra de rótulo. O [painel de três lotes](../training/generalization_summary.md) ficou entre 74,17% e 88,33% de acurácia, com baselines entre 56,00% e 62,00%. São métricas de classificação de estados sintéticos. O conjunto final reservado permanece por implementar.
