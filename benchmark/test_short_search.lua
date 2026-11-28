@@ -85,3 +85,30 @@ v1,v2,different=compareAim({})
 assert(v1==v2 and not different,"no dodge: retain ordinary navigation")
 print("OK: safe reference, stay, crossfire, blocked path, contact danger, shot, swept motion, inertia")
 print("OK: maintain a firing lane among safe dodges; preserve V1 for ties, obstacles and unavoidable hits")
+
+-- Approaching body on the right, free corridor on the left. No projectile gate.
+local body=entity(28,0,-4,0)
+body.Size,body.CollisionDamage=10,1
+local function contactChoice(projectiles)
+    return search.chooseWithContact(room,player,{body},projectiles,nil,nil,nil,false)
+end
+local move,change,aimChanged,contactChanged=contactChoice({})
+assert(move=="left" and change and not aimChanged and contactChanged,"evade an approaching body without a projectile")
+body.CollisionDamage=0
+move,change,aimChanged,contactChanged=contactChoice({})
+assert(not move and not change and not contactChanged,"harmless enemy must not trigger fallback")
+body.CollisionDamage=1
+room.block=function(p) return p.X>130 or math.abs(p.Y-120)>10 end
+-- Left is the only unblocked escape but runs into a projectile which is safe at rest.
+move,change,aimChanged,contactChanged=contactChoice({entity(-27,0,0,0)})
+assert(not move and not contactChanged,"refuse to enter unsafe projectile clearance")
+room.block=nil
+-- Direct integration: a fast approaching enemy is aligned far enough away for
+-- normal firelane to hold position, but contact now lies inside six predicted ticks.
+body.Position,body.Velocity=Vector(188,120),Vector(-10,0)
+local intent=table.pack(policy.decide(room,player,{body},{},nil,search.chooseWithContact))
+assert(intent.n==8 and intent[1] and intent[1]~="right" and intent[2]=="right" and intent[3]=="dodge" and intent[8])
+body.Velocity=Vector(10,0)
+intent=table.pack(policy.decide(room,player,{body},{},nil,search.chooseWithContact))
+assert(intent[1]==nil and intent[3]=="aligned" and not intent[8],"preserve V2 when body is departing")
+print("OK: imminent contact, harmless enemy, projectile-protected escape, V2 fallback and independent counter")

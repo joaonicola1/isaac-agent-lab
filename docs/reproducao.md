@@ -68,6 +68,10 @@ As medianas são descritivas e usam apenas episódios com o evento observado. As
 
 Para comparar a busca anterior com a versão que prioriza manter a mira, execute `isaacpilot aimbiasab 74 75` com o mesmo cenário e audite com `python benchmark/room_rate.py $logPiloto --aim-bias-ab`. A variante só considera a mira quando há uma linha aberta e motivo para esquiva. Exige trajeto livre, folga de projéteis acima da margem e ausência de contato projetado com inimigos. Entre os movimentos elegíveis, prioriza a sequência inicial mais longa com linha de tiro e depois a quantidade de ticks com linha. Em empate com a escolha da V1, ou se não houver alternativa segura que preserve a linha, fica com a V1. `aim_overrides` conta os ticks em que essa preferência mudou a ação escolhida pela V1 no mesmo estado.
 
+Para investigar dano, `isaacpilot aimdiag 75` registra seis tentativas da V2 e grava cada mudança em `ISAAC_AIM_DIAG`, com ações, margens previstas e ameaças visíveis. O mesmo marcador registra a tentativa de dano, com a fonte informada pelo motor, e o débito de vida. Parear ambos pelo intervalo lógico evita tratar um callback cancelado como dano real.
+
+O comando `isaacpilot contactab 74 75` compara a V2 com a V3 e registra tentativas de dano e débitos de vida nos dois braços. `python benchmark/room_rate.py $logPiloto --contact-ab` resume dano, impactos e limpezas. `contact_overrides` conta as decisões em que a camada de contato muda o movimento da V2.
+
 ## Protocolo de comparação
 
 O comparador espera 100 seeds por padrão, uma tentativa por seed e por agente. Use Isaac solo, Normal e as mesmas condições. A vitória exige a morte de Mom em Depths II ou variante elegível, incluindo XL. O placar de vitória é `10.000 − 100 × meios corações perdidos − piso(ticks / 30)`. A classificação compara vitórias primeiro. Em empate, compara a mediana da diferença de placar nas seeds que ambos venceram. O avaliador gerencia o manifesto de seeds reservadas.
