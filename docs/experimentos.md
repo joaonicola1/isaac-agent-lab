@@ -18,6 +18,19 @@ A V3 prevê contato nos próximos seis ticks e considera uma saída que melhore 
 
 A V3 mudou 74 decisões em relação à V2, quatro na d.74 e 70 na d.75. Não houve mortes. As medianas são estimativas Kaplan–Meier desde a perda da linha, incluindo episódios que terminaram antes de um impacto como censurados. Na d.75, o contato com Attack Fly caiu de nove para um meio coração e o contato com Clotty caiu de dois para zero. Na d.74, a redução observada veio principalmente de projéteis, e a camada de contato interveio pouco. O A/B usa duas salas e uma seed, com variação nos combates reiniciados. [Comando de reprodução](reproducao.md#comparação-da-busca-de-esquiva)
 
+### Validação em salas nativas e três seeds novas
+
+As mesmas políticas congeladas foram comparadas em d.60 e d.80, com inimigos nativos, três tentativas por política em cada par de sala e seed, Isaac solo no Normal e três corações no início. As seeds e as variantes foram fixadas antes do lote. A ordem das políticas foi invertida entre os pares, sem usar variantes de reserva. O jogo trocou de seed dentro de um único processo silenciado.
+
+| Seed | Dano na d.60, V2 / V3 (meios corações) | Dano na d.80, V2 / V3 (meios corações) | Limpezas V2 / V3 |
+| --- | ---: | ---: | ---: |
+| `B900 TMH6` | 3 · 1 | 0 · 0 | 6/6 · 6/6 |
+| `B9ZW 14F4` | 1 · 0 | 0 · 0 | 6/6 · 6/6 |
+| `B9Y3 0JTN` | 3 · 3 | 1 · 0 | 6/6 · 6/6 |
+| Total | 7 · 4 | 1 · 0 | 18/18 · 18/18 |
+
+A V3 perdeu quatro meios corações contra oito da V2. O dano de contato com Attack Fly passou de sete para quatro. O único meio coração de projétil ocorreu na V2, num par em que a camada de contato não interveio. A V3 mudou 264 decisões, 263 delas na d.60. Em três dos seis pares a V3 tomou menos dano e nos demais houve empate. As duas políticas limparam todas as tentativas, o que limita o teste da taxa de limpeza a estas salas de desenvolvimento. Todas as fontes de dano foram conferidas por pareamento do callback com o débito de vida no mesmo intervalo.
+
 ## Preferência por manter linha de tiro
 
 Comparamos a busca anterior (V1) com uma variante que prefere preservar a mira entre esquivas previstas como seguras (V2). Usamos d.74 e d.75 com os mesmos quatro Clotties adicionais, seed `16YT Q0HZ`, três corações, seis tentativas por versão em cada sala, um processo e áudio desligado.
