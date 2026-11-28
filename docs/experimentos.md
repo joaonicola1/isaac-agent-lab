@@ -9,7 +9,14 @@ Isaac solo no Normal, seed de desenvolvimento `16YT Q0HZ`, duas salas do Basemen
 | d.73, quatro Horfs | 6/6 | 6/6 | 1 | 0 |
 | d.76, seis inimigos | 6/6 | 6/6 | 4 | 1 |
 
-O classificador avaliou ameaças, mas descartou zero. As ações seguiram a regra em todas as tentativas. O motor variou subtipos de rocha e o total de projéteis entre repetições, e os dados não permitem atribuir a diferença de dano ao classificador. [Procedimento de reprodução](reproducao.md#comparação-do-classificador-de-projéteis)
+No primeiro lote, o classificador descartou zero ameaças e a quantidade de consultas ainda não era registrada. Repetimos o A/B com o contador ativo e obtivemos 24 limpezas em 24 tentativas. O braço do modelo recebeu 156 consultas em 10 das 12 tentativas e vetou zero.
+
+| Sala | Regra: limpezas | Modelo: limpezas | Consultas | Tentativas com consulta | Vetos | Perda de vida, regra/modelo (meios corações) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| d.73 | 6/6 | 6/6 | 73 | 4/6 | 0 | 0/3 |
+| d.76 | 6/6 | 6/6 | 83 | 6/6 | 0 | 2/1 |
+
+O mesmo projétil pode ser consultado em mais de um tick. As ações seguiram a regra em todas as tentativas. O motor variou subtipos de rocha e o total de projéteis entre repetições, e os dados não permitem atribuir a diferença de dano ao classificador. [Procedimento de reprodução](reproducao.md#comparação-do-classificador-de-projéteis)
 
 ## Combate no motor
 

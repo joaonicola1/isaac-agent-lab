@@ -9,7 +9,7 @@ local autoStart = false
 local firelane = include("firelane")
 local threatGate = include("threat_gate")
 local activePolicy = firelane.id
-local policyTicks, modelRejections, previousHealth, healthLoss
+local policyTicks, modelRejections, modelQueries, previousHealth, healthLoss
 local walks = {left=A.ACTION_LEFT, right=A.ACTION_RIGHT, up=A.ACTION_UP, down=A.ACTION_DOWN}
 local shots = {left=A.ACTION_SHOOTLEFT, right=A.ACTION_SHOOTRIGHT, up=A.ACTION_SHOOTUP, down=A.ACTION_SHOOTDOWN}
 local variants, condition, fixedVariant = {}, 1, false
@@ -149,10 +149,11 @@ local function decide(player)
     projectilePeak = math.max(projectilePeak, hostile)
     if activePolicy ~= "legacy" then
         local gate = activePolicy == threatGate.id and threatGate.isThreat or nil
-        local walk, shot, mode, rejected = firelane.decide(game:GetRoom(), player, enemies, projectiles, gate)
+        local walk, shot, mode, rejected, queries = firelane.decide(game:GetRoom(), player, enemies, projectiles, gate)
         move, shoot = walks[walk], shots[shot]
         policyTicks[mode] = policyTicks[mode] + 1
         modelRejections = modelRejections + rejected
+        modelQueries = modelQueries + queries
         return
     end
     if threatMove then move = threatMove end
@@ -184,7 +185,7 @@ local function fightStart()
     change("combat")
     projectileKeys, projectileCount, projectilePeak = {}, 0, 0
     policyTicks = {aligned=0, dodge=0, reposition=0, search=0}
-    previousHealth, healthLoss, modelRejections = health(Isaac.GetPlayer(0)), 0, 0
+    previousHealth, healthLoss, modelRejections, modelQueries = health(Isaac.GetPlayer(0)), 0, 0, 0
     local grid, obstacles = roomObstacles(game:GetRoom())
     log("start", {room=roomKey, name=roomName, enemies=game:GetRoom():GetAliveEnemiesCount(), grid=grid, obstacles=obstacles,
                   player_type=Isaac.GetPlayer(0):GetPlayerType(), difficulty=game.Difficulty, starting_hp=previousHealth})
@@ -230,7 +231,7 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE, function()
             local outcome = room:IsClear() and "clear" or (player:IsDead() and "death" or "timeout")
             log("end", {outcome=outcome, ticks=age, hostile_projectiles=projectileCount,
                         peak_projectiles=projectilePeak, policy_ticks=policyTicks, hp_loss=healthLoss,
-                        model_rejections=modelRejections})
+                        model_rejections=modelRejections, model_queries=modelQueries})
             -- Revive only after recording a terminal death, for the following trial.
             if player:IsDead() then player:Revive() end
             change("reset")

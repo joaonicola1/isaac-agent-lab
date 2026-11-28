@@ -103,6 +103,21 @@ def measure_ab(lines):
             if any(type(value) is not int or value < 0 for value in values):
                 raise ValueError(f"campo ausente ou inválido no bloco A/B: {key}")
             result[key] = values if key == "starting_hp" else sum(values)
+        queries_recorded = ["model_queries" in event for event in ends]
+        if any(queries_recorded):
+            if not all(queries_recorded):
+                raise ValueError("contador de consultas ausente em parte do bloco")
+            queries = [event["model_queries"] for event in ends]
+            if any(type(count) is not int or count < event["model_rejections"]
+                   for count, event in zip(queries, ends)):
+                raise ValueError("contagem de consultas incompatível com os vetos")
+            if policy == "firelane-v1" and any(queries):
+                raise ValueError("a regra de referência consultou o modelo")
+            result["model_queries"] = sum(queries)
+            result["attempts_with_queries"] = sum(count > 0 for count in queries)
+            result["attempts_with_rejections"] = sum(event["model_rejections"] > 0 for event in ends)
+        else:
+            result["model_queries"] = None
         summary.append(result)
     rooms = [result["room"] for result in summary]
     if rooms[0] != rooms[1] or rooms[2] != rooms[3] or rooms[0] == rooms[2]:

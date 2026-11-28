@@ -52,7 +52,7 @@ No piloto de sala, use `isaacpilot ab 73 76` no Basement I com Isaac no Normal e
 
 O classificador usa os pesos selecionados no décimo lote da avaliação sintética noturna. Ele pode descartar uma ameaça apontada pela geometria quando faltam mais de três ticks para o ponto de maior aproximação. O cálculo da direção da esquiva continua sendo o de `firelane-v1`. O piloto divide as componentes relativas de posição por 48 e as de velocidade por 8, limitadas a −1 e 1. As escalas são hipóteses da integração ao jogo.
 
-Os eventos `ISAAC_BENCH` incluem a identificação da política e do bloco (`condition`). Use `python benchmark/room_rate.py $logPiloto --ab` para auditar a captura. O resumo compara a vida inicial, a perda em meios corações, os desfechos e o tempo. `model_rejections` conta avaliações de projétil que retornaram negativo e pode contar o mesmo projétil em vários ticks.
+Os eventos `ISAAC_BENCH` incluem a identificação da política e do bloco (`condition`). Use `python benchmark/room_rate.py $logPiloto --ab` para auditar a captura. O resumo compara vida inicial, perda em meios corações, desfechos e tempo. `model_queries` conta as chamadas do classificador e `model_rejections` conta quantas retornaram negativo. O mesmo projétil pode gerar consultas e vetos em vários ticks. Capturas anteriores à inclusão do contador indicam consultas como `null`.
 
 ## Protocolo de comparação
 
