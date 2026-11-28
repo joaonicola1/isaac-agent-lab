@@ -1,6 +1,8 @@
 local mod = RegisterMod("Isaac Agent Natural Run",1)
 local game,json = Game(),require("json")
 local fight,nav=include("run_firelane"),include("run_nav")
+local setting=include("run_settings")
+local search=setting~="original" and include("run_short_search") or nil
 local state,walk,shot
 local A=ButtonAction
 local moves={left=A.ACTION_LEFT,right=A.ACTION_RIGHT,up=A.ACTION_UP,down=A.ACTION_DOWN}
@@ -11,14 +13,34 @@ local doorRanks={[RoomType.ROOM_TREASURE]=1,[RoomType.ROOM_DEFAULT]=2,[RoomType.
 local function log(event,data)
     local level=game:GetLevel()
     data.v,data.event,data.tick="run-v1",event,state.tick
+    data.combat_policy,data.run_id=state.policyId,state.runId
     data.stage,data.stage_type,data.room_id=level:GetStage(),level:GetStageType(),level:GetCurrentRoomIndex()
     Isaac.DebugString("ISAAC_RUN "..json.encode(data))
 end
 
+local function health(player) return player:GetHearts()+player:GetSoulHearts() end
+
+local function syncHealth(player)
+    local current=health(player)
+    if current<state.hp then
+        state.hpLoss=state.hpLoss+state.hp-current
+        log("damage",{hp_before=state.hp,hp_after=current,hp_loss=state.hpLoss})
+    end
+    state.hp=current
+    return current
+end
+
 local function finish(outcome,reason)
     if state then
-        log("end",{outcome=outcome,reason=reason,mode=state.mode})
+        local player=Isaac.GetPlayer(0)
+        local hp=syncHealth(player)
+        log("end",{outcome=outcome,reason=reason,mode=state.mode,hp=hp,hp_loss=state.hpLoss,
+            contact_overrides=state.contactOverrides,items=player:GetCollectibleCount(),
+            room_type=game:GetRoom():GetType(),terminal_hp_positive=outcome=="death" and hp>0})
+        local notify=state.notify
+        if state.pair then state.pair.stop=nil end
         state,walk,shot=nil,nil,nil
+        if notify then notify(outcome,reason) end
     end
 end
 
@@ -76,15 +98,36 @@ local function enter()
     log("room",{room_type=room:GetType(),new_room=fresh})
 end
 
-local function clearHealth(player) return player:GetHearts()+player:GetSoulHearts() end
-
 mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED,function(_,continued)
     finish("exit","new_game")
     local p=Isaac.GetPlayer(0)
     if continued or game:GetNumPlayers()~=1 or p:GetPlayerType()~=PlayerType.PLAYER_ISAAC
         or game.Difficulty~=Difficulty.DIFFICULTY_NORMAL or game.Challenge~=Challenge.CHALLENGE_NULL then return end
-    state={tick=0,progress=0,mode="start",nItems=p:GetCollectibleCount(),hp=clearHealth(p)}
-    log("start",{combat_policy=fight.id})
+    local seeds=game:GetSeeds()
+    local actualSeed=seeds:GetStartSeed() & 0xffffffff
+    local selected,pair=setting,nil
+    if setting=="driver" then
+        pair=_G.IsaacAgentPair
+        if type(pair)~="table" or type(pair.seed)~="number" or math.tointeger(pair.seed)==nil
+            or (pair.seed & 0xffffffff)~=actualSeed or type(pair.run_id)~="string" or pair.run_id==""
+            or type(pair.finish)~="function" then return end
+        selected=pair.policy
+    end
+    if search and (game:GetLevel():GetStage()~=LevelStage.STAGE1_1 or (selected~="v2" and selected~="v3")) then return end
+    local policyId,choose=fight.id,nil
+    if selected=="v2" then policyId,choose=search.aimId,search.chooseWithAim
+    elseif selected=="v3" then policyId,choose=search.contactId,search.chooseWithContact end
+    state={tick=0,progress=0,mode="start",nItems=p:GetCollectibleCount(),hp=health(p),
+        hpLoss=0,contactOverrides=0,policyId=policyId,choose=choose,notify=pair and pair.finish,
+        runId=pair and pair.run_id,pair=pair}
+    if pair then
+        local active=state
+        pair.stop=function()
+            if state==active then finish("wall_limit","1800_wall_seconds") end
+        end
+    end
+    log("start",{seed=seeds:GetStartSeedString(),seed_number=actualSeed,starting_hp=state.hp,
+        player_type=p:GetPlayerType(),difficulty=game.Difficulty})
     enter()
 end)
 mod:AddCallback(ModCallbacks.MC_POST_NEW_ROOM,enter)
@@ -214,14 +257,13 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
     if not state then return end
     state.tick=state.tick+1
     local p,room=Isaac.GetPlayer(0),game:GetRoom()
-    if p:IsDead() then finish("death","player_dead"); return end
-    local hp,n=clearHealth(p),p:GetCollectibleCount()
-    if hp<state.hp then log("damage",{hp_before=state.hp,hp_after=hp}) end
+    if state.killed or p:IsDead() then finish("death",state.killed and "player_killed" or "player_dead"); return end
+    local hp,n=syncHealth(p),p:GetCollectibleCount()
     if n~=state.nItems then
         state.progress=state.tick
         if state.focus and state.focus:match("^pedestal:") then state.skipped[state.focus]=true end
     end
-    state.hp,state.nItems=hp,n
+    state.nItems=n
     walk,shot=nil,nil
     local targets,projectiles,pickups={},{},{}
     for _,e in ipairs(Isaac.GetRoomEntities()) do
@@ -241,15 +283,18 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
     end
     local observed=observedRoom(room)
     if not room:IsClear() or #projectiles>0 then
-        walk,shot,state.mode=fight.decide(observed,p,targets,projectiles)
-        if not walk and not shot and #projectiles==0 then explore(observed,p) end
+        local rejected,queries,changed,aimChanged,contactChanged
+        walk,shot,state.mode,rejected,queries,changed,aimChanged,contactChanged=
+            fight.decide(observed,p,targets,projectiles,nil,state.choose)
+        if contactChanged then state.contactOverrides=state.contactOverrides+1 end
+        if not walk and not shot and #projectiles==0 and state.mode~="dodge" then explore(observed,p) end
     elseif not collect(observed,p,pickups) and not useTrap(room,observed,p) and not traverse(room,observed,p) then
         explore(observed,p)
     end
     if state.tick%150==0 then
         log("progress",{mode=state.mode,x=p.Position.X,y=p.Position.Y,enemies=#targets,
             hp=hp,keys=p:GetNumKeys(),bombs=p:GetNumBombs(),coins=p:GetNumCoins(),items=n,
-            idle_ticks=state.tick-state.progress})
+            idle_ticks=state.tick-state.progress,hp_loss=state.hpLoss,contact_overrides=state.contactOverrides})
     end
     if state.tick-state.progress>=5400 then finish("stalled","5400_ticks_without_new_room_damage_kill_or_item") end
 end)
@@ -264,7 +309,10 @@ mod:AddCallback(ModCallbacks.MC_POST_NPC_DEATH,function(_,npc)
         and level:GetStageType()<=StageType.STAGETYPE_AFTERBIRTH and not level:IsAscent()
         and game:GetRoom():GetType()==RoomType.ROOM_BOSS then finish("mom","boss_death") end
 end)
-mod:AddCallback(ModCallbacks.MC_POST_ENTITY_KILL,function() finish("death","player_killed") end,EntityType.ENTITY_PLAYER)
+mod:AddCallback(ModCallbacks.MC_POST_ENTITY_KILL,function()
+    -- Let the engine finish the lethal hit before sampling the final health balance.
+    if state then state.killed=true end
+end,EntityType.ENTITY_PLAYER)
 mod:AddCallback(ModCallbacks.MC_POST_GAME_END,function(_,died) finish(died and "death" or "other_ending","game_end") end)
 mod:AddCallback(ModCallbacks.MC_PRE_GAME_EXIT,function() finish("exit","game_exit") end)
 mod:AddCallback(ModCallbacks.MC_INPUT_ACTION,function(_,entity,hook,action)
