@@ -1,5 +1,19 @@
 # Experimentos
 
+## Navegação após os travamentos de exploração
+
+Repetimos as mesmas três seeds com o combate V3 e a revisão de navegação `visible-frontier-v2`. O controlador passou a registrar portas visíveis, recuperar saídas conhecidas e revisitar salas grandes com áreas ainda por explorar. O lote rodou no mudo com uma tentativa por seed.
+
+| Seed | Salas visitadas / limpas | Resultado |
+| --- | ---: | --- |
+| `BQES Q2CZ` | 12 / 8 | Derrotou Gemini, desceu ao Basement II e depois ficou sem rota na sala 59. O ensaio anterior gerou outro chefe. |
+| `BLNS PPBG` | 10 / 4 | Saiu da sala de tesouro 111 pela porta 1, com travessia confirmada à 98. Morreu contra Little Horn no Basement I. |
+| `BDAX 6YTT` | 3 / 0 | Travou na sala de armadilha 97 com as portas fechadas e a vida cheia. |
+
+O reteste dirigido da terceira seed confirmou que a placa 67 fica em uma ilha cercada por seis rochas comuns e seis explosivas. A contagem de células e as conexões registradas pelo motor excluíram um caminho a pé naquela configuração. O planejador opcional encontrou uma passagem estrutural ao remover a rocha 69 e estimou um recuo até a célula 73. A primeira execução com bomba foi interrompida por uma falha de carregamento do módulo. Após corrigir o carregamento, o motor confirmou a revisão e Isaac chegou à célula de colocação 70. Nas 1.786 amostras posteriores, nenhuma reuniu ao mesmo tempo distância de até 4 unidades do centro e velocidade de até 0,5. Isaac oscilou em torno da posição e a bomba permaneceu no inventário. A placa ficou desligada e a sala continuou trancada.
+
+A revisão opcional `visible-plate-brake-v5` usa uma faixa de frenagem e revalida a posição real antes de autorizar a bomba. Em replay da trajetória registrada, houve uma amostra que satisfaz as novas condições. Uma simulação de movimento com inércia verificou emissão única da ação. A detonação, a ativação da placa e a saída da sala 97 permanecem sem validação no motor.
+
 ## Partidas completas pareadas
 
 Comparamos as versões congeladas V2 e V3, uma tentativa por versão em cada uma de três seeds de desenvolvimento. O motor iniciou cada tentativa em uma sala inicial natural do Basement I após selecionar a seed e regenerar o primeiro andar. O controlador e o auditor foram armados após conferir a seed e o estado inicial. Isaac no Normal iniciou com três corações, uma bomba e o D6 disponibilizado pelo perfil de desenvolvimento. Rota e coleta usaram o mesmo controlador nos dois braços. O lote medido rodou em uma sessão silenciada após duas inicializações técnicas descartadas antes de qualquer tentativa.

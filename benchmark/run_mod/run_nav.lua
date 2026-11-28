@@ -41,11 +41,13 @@ end
 -- Search previously walked edges. A door only gets an edge after crossing it.
 function nav.frontier(graph,start)
     local q,seen,head={{room=start}}, {[start]=true},1
+    local survey
     while head<=#q do
         local node=q[head]
         head=head+1
         local info,best,bestRank=graph[node.room],nil,math.huge
         if info then
+            if survey==nil and info.needsSurvey then survey=node.first or false end
             for slot=0,7 do
                 local rank,to=info.doors[slot],info.links[slot]
                 if rank and not info.blocked[slot] then
@@ -57,8 +59,84 @@ function nav.frontier(graph,start)
                 end
             end
         end
-        if best~=nil then return node.first or best end
+        if best~=nil then return node.first or best,"unvisited_door" end
     end
+    if survey~=nil then return survey or nil,"survey_large_room" end
+    return nil,"known_frontiers_exhausted"
+end
+
+-- A scrolling room can be observed from several camera positions. Store only
+-- cells and cardinal edges actually seen together, never ask for off-screen collisions.
+function nav.observe(room,visible,memory)
+    local width=room:GetGridWidth()
+    for i=0,room:GetGridSize()-1 do
+        local pos=room:GetGridPosition(i)
+        if visible(pos) then
+            local free=room:IsPositionInRoom(pos,9) and room:GetGridCollisionAtPos(pos)==GridCollisionClass.COLLISION_NONE
+            memory.cells[i]=free
+            for _,j in ipairs({i+1,i+width}) do
+                if j<room:GetGridSize() and (j~=i+1 or j%width~=0) then
+                    local other=room:GetGridPosition(j)
+                    if visible(other) then
+                        memory.edges[i..":"..j]=free and room:IsPositionInRoom(other,9) and
+                            room:GetGridCollisionAtPos(other)==GridCollisionClass.COLLISION_NONE and room:CheckLine(pos,other,0,0,false,false)
+                    end
+                end
+            end
+        end
+    end
+end
+
+function nav.remembered(room,visible,memory)
+    return {
+        GetGridWidth=function() return room:GetGridWidth() end,GetGridSize=function() return room:GetGridSize() end,
+        GetGridPosition=function(_,i) return room:GetGridPosition(i) end,GetGridIndex=function(_,p) return room:GetGridIndex(p) end,
+        IsPositionInRoom=function(_,p,m)
+            if visible(p) then return room:IsPositionInRoom(p,m) end
+            return memory.cells[room:GetGridIndex(p)]==true
+        end,
+        GetGridCollisionAtPos=function(_,p)
+            if visible(p) then return room:GetGridCollisionAtPos(p) end
+            return memory.cells[room:GetGridIndex(p)] and GridCollisionClass.COLLISION_NONE or GridCollisionClass.COLLISION_SOLID
+        end,
+        CheckLine=function(_,a,b,...)
+            if visible(a) and visible(b) then return room:CheckLine(a,b,...) end
+            local i,j=room:GetGridIndex(a),room:GetGridIndex(b)
+            return memory.edges[math.min(i,j)..":"..math.max(i,j)]==true
+        end
+    }
+end
+
+-- Ground checks for a nearby pressure plate only. CheckLine also applies the
+-- engine's pathfinding weights. If that query fails, verify a body-width strip
+-- against the physically visible collision grid before proposing an ordinary input.
+local function floorStrip(room,a,b,radius)
+    local dx,dy=b.X-a.X,b.Y-a.Y
+    local count=math.max(1,math.ceil(math.max(math.abs(dx),math.abs(dy))/8))
+    for i=0,count do
+        local x,y=a.X+dx*i/count,a.Y+dy*i/count
+        for _,d in ipairs({{0,0},{-radius,0},{radius,0},{0,-radius},{0,radius}}) do
+            local p=Vector(x+d[1],y+d[2])
+            if not room:IsPositionInRoom(p,0) or room:GetGridCollisionAtPos(p)~=GridCollisionClass.COLLISION_NONE then
+                return false
+            end
+        end
+    end
+    return true
+end
+
+function nav.platePath(room,from,target,radius)
+    local step,ok=nav.path(room,from,target)
+    if ok then return step,true,"engine_path" end
+    -- Aim for the plate centre. The engine still decides when Isaac presses it.
+    local ground=setmetatable({CheckLine=function(_,a,b) return floorStrip(room,a,b,radius) end},{__index=room})
+    step,ok=nav.path(ground,from,target)
+    if ok then return step,true,"visible_ground" end
+    return nil,false,"unreachable"
+end
+
+function nav.retryPlate(previous,origin,tick)
+    return not previous or origin~=previous.origin or tick-previous.tick>=15
 end
 
 return nav
