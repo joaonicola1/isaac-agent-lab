@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from room_rate import measure
+from room_rate import MARKER, measure, measure_ab
 
 
 def sample(kind, number, time_ms, value):
@@ -13,6 +13,36 @@ def sample(kind, number, time_ms, value):
 
 
 class RoomRateTest(unittest.TestCase):
+    def test_ab_counts_damage_and_rejects_unequal_starting_health(self):
+        lines = []
+        for condition in range(1, 5):
+            baseline = condition in (1, 4)
+            policy = "firelane-v1" if baseline else "firelane-threat-ab-v1"
+            room = "d.73" if condition <= 2 else "d.76"
+            for offset in range(13):
+                attempt = offset // 2 + 1
+                event = {"condition": condition, "policy": policy, "attempt": attempt, "wall_ms": 100 * offset}
+                if offset % 2 == 0:
+                    event.update(event="start", room=room, starting_hp=6)
+                else:
+                    event.update(event="end", outcome="clear", hp_loss=int(baseline),
+                                 model_queries=0 if baseline else 3, model_rejections=int(not baseline))
+                lines.append(MARKER + json.dumps(event))
+
+        result = measure_ab(lines)
+        self.assertEqual([block["hp_loss"] for block in result], [6, 0, 0, 6])
+        self.assertEqual([block["model_rejections"] for block in result], [0, 6, 6, 0])
+        self.assertEqual([block["model_queries"] for block in result], [0, 18, 18, 0])
+        self.assertEqual(result[1]["attempts_with_queries"], 6)
+        self.assertEqual(result[1]["attempts_with_rejections"], 6)
+        legacy = [line.replace(', "model_queries": 0', '').replace(', "model_queries": 3', '') for line in lines]
+        self.assertIsNone(measure_ab(legacy)[1]["model_queries"])
+        broken = [line.replace('"model_queries": 3', '"model_queries": 0') for line in lines]
+        with self.assertRaisesRegex(ValueError, "incompatível"):
+            measure_ab(broken)
+        with self.assertRaisesRegex(ValueError, "vida inicial diferente"):
+            measure_ab([lines[0].replace('"starting_hp": 6', '"starting_hp": 5'), *lines[1:]])
+
     def test_counts_only_start_to_start_cycles_and_includes_resets(self):
         log = ["ordinary game log", sample("start", 1, 1000, "A"), sample("end", 1, 2000, "clear"),
                sample("start", 2, 3000, "A"), sample("end", 2, 5000, "death"),

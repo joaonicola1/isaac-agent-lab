@@ -35,10 +35,14 @@ def records(lines):
 
 
 def measure(lines):
+    return measure_records(records(lines))
+
+
+def measure_records(events):
     start = end = None
     outcomes = Counter()
     elapsed_ms = combat_ms = 0
-    for event in records(lines):
+    for event in events:
         kind = event.get("event")
         if kind == "start":
             if not isinstance(event.get("room"), str) or not event["room"].strip():
@@ -71,13 +75,67 @@ def measure(lines):
             "attempts_per_hour": count * 3_600_000 / elapsed_ms}
 
 
+def measure_ab(lines):
+    blocks = {}
+    for event in records(lines):
+        condition = event.get("condition")
+        if type(condition) is not int or condition not in range(1, 5):
+            raise ValueError("bloco A/B inválido")
+        if blocks and condition < len(blocks):
+            raise ValueError("blocos A/B intercalados")
+        blocks.setdefault(condition, []).append(event)
+    if list(blocks) != [1, 2, 3, 4]:
+        raise ValueError("esperados quatro blocos A/B em ordem")
+
+    summary = []
+    for events, policy in zip(blocks.values(), (
+        "firelane-v1", "firelane-threat-ab-v1", "firelane-threat-ab-v1", "firelane-v1",
+    )):
+        if len(events) != 13 or events[0]["attempt"] != 1 or events[-1].get("event") != "start":
+            raise ValueError("cada bloco deve conter seis ciclos completos")
+        if any(event.get("policy") != policy for event in events):
+            raise ValueError("política inesperada no bloco A/B")
+        result = measure_records(events)
+        result["policy"] = policy
+        ends = [event for event in events if event["event"] == "end"]
+        for key, group in (("starting_hp", events[::2]), ("hp_loss", ends), ("model_rejections", ends)):
+            values = [event.get(key) for event in group]
+            if any(type(value) is not int or value < 0 for value in values):
+                raise ValueError(f"campo ausente ou inválido no bloco A/B: {key}")
+            result[key] = values if key == "starting_hp" else sum(values)
+        queries_recorded = ["model_queries" in event for event in ends]
+        if any(queries_recorded):
+            if not all(queries_recorded):
+                raise ValueError("contador de consultas ausente em parte do bloco")
+            queries = [event["model_queries"] for event in ends]
+            if any(type(count) is not int or count < event["model_rejections"]
+                   for count, event in zip(queries, ends)):
+                raise ValueError("contagem de consultas incompatível com os vetos")
+            if policy == "firelane-v1" and any(queries):
+                raise ValueError("a regra de referência consultou o modelo")
+            result["model_queries"] = sum(queries)
+            result["attempts_with_queries"] = sum(count > 0 for count in queries)
+            result["attempts_with_rejections"] = sum(event["model_rejections"] > 0 for event in ends)
+        else:
+            result["model_queries"] = None
+        summary.append(result)
+    rooms = [result["room"] for result in summary]
+    if rooms[0] != rooms[1] or rooms[2] != rooms[3] or rooms[0] == rooms[2]:
+        raise ValueError("salas A/B incompatíveis")
+    if len({hp for result in summary for hp in result["starting_hp"]}) != 1:
+        raise ValueError("vida inicial diferente entre repetições")
+    return summary
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("log", type=Path)
+    parser.add_argument("--ab", action="store_true", help="resume os quatro blocos do comando isaacpilot ab")
     args = parser.parse_args()
     try:
         with args.log.open(encoding="utf-8-sig", errors="replace") as stream:
-            print(json.dumps(measure(stream), ensure_ascii=False, indent=2))
+            result = measure_ab(stream) if args.ab else measure(stream)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
     except (ValueError, OSError) as exc:
         parser.exit(2, f"Falha na medição: {exc}\n")
 
