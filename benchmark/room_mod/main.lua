@@ -8,8 +8,10 @@ local A = ButtonAction
 local autoStart = false
 local firelane = include("firelane")
 local threatGate = include("threat_gate")
+local shortSearch = include("short_search")
 local activePolicy = firelane.id
 local policyTicks, modelRejections, modelQueries, previousHealth, healthLoss
+local motionOverrides
 local walks = {left=A.ACTION_LEFT, right=A.ACTION_RIGHT, up=A.ACTION_UP, down=A.ACTION_DOWN}
 local shots = {left=A.ACTION_SHOOTLEFT, right=A.ACTION_SHOOTRIGHT, up=A.ACTION_SHOOTUP, down=A.ACTION_SHOOTDOWN}
 local variants, condition, fixedVariant = {}, 1, false
@@ -59,14 +61,16 @@ local function startPilot(arguments)
     if phase ~= "off" then return end
     arguments = arguments or ""
     if arguments:match("^%s*legacy%f[%W]") then activePolicy = "legacy" end
-    if arguments:match("^%s*ab%f[%W]") then
-        local first, second = arguments:match("^%s*ab%s+(%d+)%s+(%d+)%s*$")
+    local command = arguments:match("^%s*(%a+)")
+    if command == "ab" or command == "searchab" then
+        local first, second = arguments:match("^%s*%a+%s+(%d+)%s+(%d+)%s*$")
         if not first or tonumber(first) == tonumber(second) then
-            note("usage: isaacpilot ab ROOM1 ROOM2 (distinct variants)")
+            note("usage: isaacpilot " .. command .. " ROOM1 ROOM2 (distinct variants)")
             return
         end
         variants = {tonumber(first), tonumber(first), tonumber(second), tonumber(second)}
-        conditions = {firelane.id, threatGate.id, threatGate.id, firelane.id}
+        local challenger = command == "searchab" and shortSearch.id or threatGate.id
+        conditions = {firelane.id, challenger, challenger, firelane.id}
         goal = 6
     else
         for id in arguments:gmatch("%d+") do variants[#variants + 1] = tonumber(id) end
@@ -149,11 +153,15 @@ local function decide(player)
     projectilePeak = math.max(projectilePeak, hostile)
     if activePolicy ~= "legacy" then
         local gate = activePolicy == threatGate.id and threatGate.isThreat or nil
-        local walk, shot, mode, rejected, queries = firelane.decide(game:GetRoom(), player, enemies, projectiles, gate)
+        local search = activePolicy == shortSearch.id and shortSearch.choose or nil
+        local walk, shot, mode, rejected, queries, changed = firelane.decide(
+            game:GetRoom(), player, enemies, projectiles, gate, search
+        )
         move, shoot = walks[walk], shots[shot]
         policyTicks[mode] = policyTicks[mode] + 1
         modelRejections = modelRejections + rejected
         modelQueries = modelQueries + queries
+        if changed then motionOverrides = motionOverrides + 1 end
         return
     end
     if threatMove then move = threatMove end
@@ -186,6 +194,7 @@ local function fightStart()
     projectileKeys, projectileCount, projectilePeak = {}, 0, 0
     policyTicks = {aligned=0, dodge=0, reposition=0, search=0}
     previousHealth, healthLoss, modelRejections, modelQueries = health(Isaac.GetPlayer(0)), 0, 0, 0
+    motionOverrides = 0
     local grid, obstacles = roomObstacles(game:GetRoom())
     log("start", {room=roomKey, name=roomName, enemies=game:GetRoom():GetAliveEnemiesCount(), grid=grid, obstacles=obstacles,
                   player_type=Isaac.GetPlayer(0):GetPlayerType(), difficulty=game.Difficulty, starting_hp=previousHealth})
@@ -231,7 +240,7 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE, function()
             local outcome = room:IsClear() and "clear" or (player:IsDead() and "death" or "timeout")
             log("end", {outcome=outcome, ticks=age, hostile_projectiles=projectileCount,
                         peak_projectiles=projectilePeak, policy_ticks=policyTicks, hp_loss=healthLoss,
-                        model_rejections=modelRejections, model_queries=modelQueries})
+                        model_rejections=modelRejections, model_queries=modelQueries, motion_overrides=motionOverrides})
             -- Revive only after recording a terminal death, for the following trial.
             if player:IsDead() then player:Revive() end
             change("reset")

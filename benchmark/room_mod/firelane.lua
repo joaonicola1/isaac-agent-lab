@@ -118,14 +118,25 @@ local function dodge(room, player, projectiles, threatGate)
     return choice, rejected, queries
 end
 
-function policy.decide(room, player, enemies, projectiles, threatGate)
+function policy.decide(room, player, enemies, projectiles, threatGate, shortSearch)
     local reach = math.max(32, player.TearRange - 12)
     local shot, nearest = lane(room, player.Position, enemies, reach)
     local evade, rejected, queries = dodge(room, player, projectiles, threatGate)
-    if evade then return evade, shot, "dodge", rejected, queries end
-    if shot and nearest >= 64 then return nil, shot, "aligned", rejected, queries end
-    local walk = #enemies > 0 and route(room, player, enemies, reach) or nil
-    return walk, shot, walk and "reposition" or "search", rejected, queries
+    local walk, mode = evade, "dodge"
+    if not evade then
+        if shot and nearest >= 64 then
+            mode = "aligned"
+        else
+            walk = #enemies > 0 and route(room, player, enemies, reach) or nil
+            mode = walk and "reposition" or "search"
+        end
+    end
+    if shortSearch then
+        local candidate, changed = shortSearch(room, player, enemies, projectiles, walk)
+        if changed then return candidate, shot, "dodge", rejected, queries, true end
+        return walk, shot, mode, rejected, queries, false
+    end
+    return walk, shot, mode, rejected, queries
 end
 
 return policy

@@ -1,5 +1,17 @@
 # Experimentos
 
+## Busca curta em salas com fogo cruzado
+
+Em um único lançamento no mudo, Isaac no Normal jogou as variantes d.74 e d.75 do Basement I na seed `16YT Q0HZ`. O cenário controlado acrescentou quatro Clotties por entrada em posições fixas e antes do início da contagem. A d.74 teve oito inimigos e 15 obstáculos. A d.75 teve nove inimigos e 28 obstáculos. Cada versão começou com três corações, em seis tentativas por sala, com limite de 900 ticks e ordem alternada entre as salas.
+
+| Sala | Limpezas, regra / busca | Dano em meios corações, regra / busca | Mudanças de movimento com a busca |
+| --- | ---: | ---: | ---: |
+| d.74 | 3/6 · 0/6 | 7 · 5 | 836 |
+| d.75 | 4/6 · 2/6 | 8 · 10 | 513 |
+| Total | 7/12 · 2/12 | 15 · 15 | 1.349 |
+
+Os picos foram de 16 a 18 projéteis hostis simultâneos nos quatro blocos. Nenhuma tentativa terminou em morte. Todos os ciclos sem limpeza atingiram o limite. A busca alterou o movimento em todas as 12 tentativas do seu braço. O teste mostrou a mesma perda acumulada de vida e menos limpezas com a busca. A janela de cada versão inclui o tempo até a limpeza ou o limite, por isso o dano acumulado também depende do tempo de exposição. [Procedimento de reprodução](reproducao.md#comparação-da-busca-de-esquiva)
+
 ## Classificador de ameaça no motor
 
 Isaac solo no Normal, seed de desenvolvimento `16YT Q0HZ`, duas salas do Basement I e seis tentativas por versão em cada sala. Todas começaram com três corações, com teto de 900 ticks e áudio desligado.
