@@ -56,4 +56,32 @@ assert(changed and (action=="up" or action=="down"),"use swept distances")
 player.Velocity=Vector(0,4)
 action,changed=choose({entity(0,24,0,0)},"down")
 assert(changed and action~="down","carry initial velocity into the rollout")
+
+player.Velocity=Vector(0,0)
+local near={entity(50,0,-5,0)}
+local function compareAim(projectiles)
+    local v1move,v1shot=policy.decide(room,player,{target},projectiles,nil,search.choose)
+    local v2move,v2shot,_,_,_,_,aimChanged=policy.decide(room,player,{target},projectiles,nil,search.chooseWithAim)
+    assert(v1shot==v2shot and aimChanged==(v1move~=v2move),"same aim command, exact aim-change counter")
+    return v1move,v2move,aimChanged
+end
+local v1,v2,different=compareAim(near)
+assert((v1=="up" or v1=="down") and v2=="left" and different,"several safe dodges: retreat along the valid firing axis")
+room.block=function(p) return p.X<109 end
+v1,v2,different=compareAim(near)
+assert(v1==v2 and not different,"reject the lane-preserving retreat when the path is blocked")
+room.block=nil
+-- Identical best line duration in the two symmetric safe dodges: deterministic V1 tie.
+function room:CheckLine(from,to,mode)
+    return mode~=3 or from.X>=119
+end
+v1,v2,different=compareAim(near)
+assert(v1==v2 and not different,"a wall blocking the future tear must participate in the line test")
+function room:CheckLine() return true end
+local unavoidable={entity(8,0,-6,0),entity(-8,0,6,0)}
+v1,v2,different=compareAim(unavoidable)
+assert(v1==v2 and not different,"no fully safe path: exact V1 fallback")
+v1,v2,different=compareAim({})
+assert(v1==v2 and not different,"no dodge: retain ordinary navigation")
 print("OK: safe reference, stay, crossfire, blocked path, contact danger, shot, swept motion, inertia")
+print("OK: maintain a firing lane among safe dodges; preserve V1 for ties, obstacles and unavoidable hits")
