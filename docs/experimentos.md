@@ -1,5 +1,16 @@
 # Experimentos
 
+## Classificador de ameaça no motor
+
+Isaac solo no Normal, seed de desenvolvimento `16YT Q0HZ`, duas salas do Basement I e seis tentativas por versão em cada sala. Todas começaram com três corações, com teto de 900 ticks e áudio desligado.
+
+| Sala | Limpezas com a regra | Limpezas com o classificador | Perda com a regra (meios corações) | Perda com o classificador (meios corações) |
+| --- | ---: | ---: | ---: | ---: |
+| d.73, quatro Horfs | 6/6 | 6/6 | 1 | 0 |
+| d.76, seis inimigos | 6/6 | 6/6 | 4 | 1 |
+
+O classificador avaliou ameaças, mas descartou zero. As ações seguiram a regra em todas as tentativas. O motor variou subtipos de rocha e o total de projéteis entre repetições, e os dados não permitem atribuir a diferença de dano ao classificador. [Procedimento de reprodução](reproducao.md#comparação-do-classificador-de-projéteis)
+
 ## Combate no motor
 
 Os lotes foram executados em Repentance+ v1.9.7.20.J514, build Steam 26934614, com Isaac solo no Normal. Cada lote mede 12 ciclos consecutivos, incluindo os resets. O limite por tentativa foi de 900 atualizações, cerca de 30 s.

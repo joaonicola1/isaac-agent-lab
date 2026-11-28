@@ -46,6 +46,14 @@ python benchmark/run_audit.py $logPartida
 
 Em uma janela de telemetria sem piloto, a taxa é `3.600 × combates iniciados ÷ segundos de parede`. Cronometre de ponta a ponta, incluindo pausas, cargas e reinícios. O piloto tem marcadores próprios de tentativa e usa o primeiro início até o próximo início após o último ciclo completo.
 
+## Comparação do classificador de projéteis
+
+No piloto de sala, use `isaacpilot ab 73 76` no Basement I com Isaac no Normal e a seed de desenvolvimento `16YT Q0HZ`. O comando executa seis tentativas por política e por sala, na mesma sessão, com limite de 900 ticks por tentativa. A ordem é regra/modelo na primeira sala e modelo/regra na segunda. Cada bloco emite um sétimo início para fechar a janela de tempo.
+
+O classificador usa os pesos selecionados no décimo lote da avaliação sintética noturna. Ele pode descartar uma ameaça apontada pela geometria quando faltam mais de três ticks para o ponto de maior aproximação. O cálculo da direção da esquiva continua sendo o de `firelane-v1`. O piloto divide as componentes relativas de posição por 48 e as de velocidade por 8, limitadas a −1 e 1. As escalas são hipóteses da integração ao jogo.
+
+Os eventos `ISAAC_BENCH` incluem a identificação da política e do bloco (`condition`). Use `python benchmark/room_rate.py $logPiloto --ab` para auditar a captura. O resumo compara a vida inicial, a perda em meios corações, os desfechos e o tempo. `model_rejections` conta avaliações de projétil que retornaram negativo e pode contar o mesmo projétil em vários ticks.
+
 ## Protocolo de comparação
 
 O comparador espera 100 seeds por padrão, uma tentativa por seed e por agente. Use Isaac solo, Normal e as mesmas condições. A vitória exige a morte de Mom em Depths II ou variante elegível, incluindo XL. O placar de vitória é `10.000 − 100 × meios corações perdidos − piso(ticks / 30)`. A classificação compara vitórias primeiro. Em empate, compara a mediana da diferença de placar nas seeds que ambos venceram. O avaliador gerencia o manifesto de seeds reservadas.
