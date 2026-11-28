@@ -1,5 +1,19 @@
 # Experimentos
 
+## Preferência por manter linha de tiro
+
+Comparamos a busca anterior (V1) com uma variante que prefere preservar a mira entre esquivas previstas como seguras (V2). Usamos d.74 e d.75 com os mesmos quatro Clotties adicionais, seed `16YT Q0HZ`, três corações, seis tentativas por versão em cada sala, um processo e áudio desligado.
+
+| Sala | Limpezas V1 / V2 | Dano V1 / V2 (meios corações) | Mediana da perda até o próximo impacto V1 / V2 |
+| --- | ---: | ---: | ---: |
+| d.74 | 0/6 · 1/6 | 3 · 4 | 14 · 16,5 ticks |
+| d.75 | 6/6 · 6/6 | 12 · 16 | 12 · 14 ticks |
+| Total | 6/12 · 7/12 | 15 · 20 | 13 · 14 ticks |
+
+A V2 mudou a escolha da V1 em 402 ticks, com mudanças nas 12 tentativas. As perdas de linha próximas de esquiva caíram de 167 para 122. A mediana da recuperação da linha caiu de 12,5 para 11 ticks, e o tempo acumulado sem linha nesses episódios caiu de 84,2 para 79,2 segundos nominais. Considerando o combate inteiro, a proporção de decisões com linha de tiro passou de 53,5% para 47,8%, e os impactos por segundo nominal passaram de 1,06 para 1,00. Houve 8 episódios sem impacto observado na V1 e 9 na V2.
+
+As medianas da tabela usam os impactos observados. Na estimativa Kaplan–Meier que inclui episódios encerrados antes do próximo impacto como censurados, a mediana foi de 23 ticks para as duas políticas na d.74 e passou de 12 para 15 ticks na d.75. O teste registrou uma limpeza adicional com a V2, mais dano e nenhum ganho de tempo até o próximo impacto. Os impactos são notificações de dano direto por lágrima e podem vir de disparos que já estavam em voo. [Comando e métricas](reproducao.md#comparação-da-busca-de-esquiva)
+
 ## Linha de tiro e impactos após esquiva
 
 Repetimos a busca curta nas mesmas salas d.74 e d.75, com a seed `16YT Q0HZ` e os mesmos quatro Clotties extras por entrada. As 24 tentativas rodaram no mudo em uma sessão. Os dois controladores foram mantidos; esta rodada acrescentou telemetria de mira e impactos.

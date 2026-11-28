@@ -13,7 +13,7 @@ local aimTrace = include("aim_trace")
 local aimState
 local activePolicy = firelane.id
 local policyTicks, modelRejections, modelQueries, previousHealth, healthLoss
-local motionOverrides
+local motionOverrides, aimOverrides
 local walks = {left=A.ACTION_LEFT, right=A.ACTION_RIGHT, up=A.ACTION_UP, down=A.ACTION_DOWN}
 local shots = {left=A.ACTION_SHOOTLEFT, right=A.ACTION_SHOOTRIGHT, up=A.ACTION_SHOOTUP, down=A.ACTION_SHOOTDOWN}
 local variants, condition, fixedVariant = {}, 1, false
@@ -64,15 +64,20 @@ local function startPilot(arguments)
     arguments = arguments or ""
     if arguments:match("^%s*legacy%f[%W]") then activePolicy = "legacy" end
     local command = arguments:match("^%s*(%a+)")
-    if command == "ab" or command == "searchab" then
+    if command == "ab" or command == "searchab" or command == "aimbiasab" then
         local first, second = arguments:match("^%s*%a+%s+(%d+)%s+(%d+)%s*$")
         if not first or tonumber(first) == tonumber(second) then
             note("usage: isaacpilot " .. command .. " ROOM1 ROOM2 (distinct variants)")
             return
         end
         variants = {tonumber(first), tonumber(first), tonumber(second), tonumber(second)}
-        local challenger = command == "searchab" and shortSearch.id or threatGate.id
-        conditions = {firelane.id, challenger, challenger, firelane.id}
+        if command == "aimbiasab" then
+            conditions = {shortSearch.id, shortSearch.aimId, shortSearch.aimId, shortSearch.id}
+            activePolicy = shortSearch.id
+        else
+            local challenger = command == "searchab" and shortSearch.id or threatGate.id
+            conditions = {firelane.id, challenger, challenger, firelane.id}
+        end
         goal = 6
     else
         for id in arguments:gmatch("%d+") do variants[#variants + 1] = tonumber(id) end
@@ -156,7 +161,8 @@ local function decide(player)
     if activePolicy ~= "legacy" then
         local gate = activePolicy == threatGate.id and threatGate.isThreat or nil
         local search = activePolicy == shortSearch.id and shortSearch.choose or nil
-        local walk, shot, mode, rejected, queries, changed = firelane.decide(
+        if activePolicy == shortSearch.aimId then search = shortSearch.chooseWithAim end
+        local walk, shot, mode, rejected, queries, changed, aimChanged = firelane.decide(
             game:GetRoom(), player, enemies, projectiles, gate, search
         )
         move, shoot = walks[walk], shots[shot]
@@ -166,6 +172,7 @@ local function decide(player)
         modelRejections = modelRejections + rejected
         modelQueries = modelQueries + queries
         if changed then motionOverrides = motionOverrides + 1 end
+        if aimChanged then aimOverrides = aimOverrides + 1 end
         return
     end
     if threatMove then move = threatMove end
@@ -205,7 +212,7 @@ local function fightStart()
     projectileKeys, projectileCount, projectilePeak = {}, 0, 0
     policyTicks = {aligned=0, dodge=0, reposition=0, search=0}
     previousHealth, healthLoss, modelRejections, modelQueries = health(Isaac.GetPlayer(0)), 0, 0, 0
-    motionOverrides = 0
+    motionOverrides, aimOverrides = 0, 0
     aimState = activePolicy ~= "legacy" and aimTrace.new() or nil
     local grid, obstacles = roomObstacles(game:GetRoom())
     log("start", {room=roomKey, name=roomName, enemies=game:GetRoom():GetAliveEnemiesCount(), grid=grid, obstacles=obstacles,
@@ -253,7 +260,8 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE, function()
             log("end", {outcome=outcome, ticks=age, hostile_projectiles=projectileCount,
                         peak_projectiles=projectilePeak, policy_ticks=policyTicks, hp_loss=healthLoss,
                         model_rejections=modelRejections, model_queries=modelQueries, motion_overrides=motionOverrides,
-                        aim_trace=aimState and aimTrace.finish(aimState, age, json.EMPTY_ARRAY)})
+                        aim_trace=aimState and aimTrace.finish(aimState, age, json.EMPTY_ARRAY),
+                        aim_overrides=aimOverrides})
             -- Revive only after recording a terminal death, for the following trial.
             if player:IsDead() then player:Revive() end
             change("reset")

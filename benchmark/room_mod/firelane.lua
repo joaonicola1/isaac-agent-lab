@@ -132,9 +132,10 @@ function policy.decide(room, player, enemies, projectiles, threatGate, shortSear
         end
     end
     if shortSearch then
-        local candidate, changed = shortSearch(room, player, enemies, projectiles, walk)
-        if changed then return candidate, shot, "dodge", rejected, queries, true end
-        return walk, shot, mode, rejected, queries, false
+        local candidate, changed, aimChanged = shortSearch(room, player, enemies, projectiles,
+            walk, shot, clearShot, mode=="dodge")
+        if changed then return candidate, shot, "dodge", rejected, queries, true, aimChanged end
+        return walk, shot, mode, rejected, queries, false, aimChanged
     end
     return walk, shot, mode, rejected, queries
 end
