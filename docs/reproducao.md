@@ -62,6 +62,10 @@ A busca mantém a mira e a regra de referência de `firelane-v1`. Quando prevê 
 
 Use `python benchmark/room_rate.py $logPiloto --search-ab` para resumir os quatro blocos. `motion_overrides` conta os ticks em que a busca aplicou um movimento diferente da regra, incluindo ficar parado. O total de intervenções mostra quanto o experimento realmente expôs cada versão a decisões diferentes.
 
+Em capturas com `aim_trace`, use `python benchmark/room_rate.py $logPiloto --aim-ab`. O rastreio registra uma perda quando havia linha de tiro no tick anterior e a linha desaparece em uma transição com esquiva no tick anterior ou atual. A linha exige alvo em alcance e trajetória livre. A relação é temporal, pois o inimigo também pode se mover ou morrer. O resumo distingue tempo até recuperar a linha e tempo até o próximo callback de dano de lágrima do Isaac. Uma lágrima que já estava em voo pode acertar antes de a linha voltar, e episódios sobrepostos podem apontar para o mesmo acerto.
+
+As medianas são descritivas e usam apenas episódios com o evento observado. As contagens de episódios encerrados sem recuperar a linha ou sem observar novo acerto aparecem separadamente. Para converter ticks lógicos em segundos nominais, divida por 30.
+
 ## Protocolo de comparação
 
 O comparador espera 100 seeds por padrão, uma tentativa por seed e por agente. Use Isaac solo, Normal e as mesmas condições. A vitória exige a morte de Mom em Depths II ou variante elegível, incluindo XL. O placar de vitória é `10.000 − 100 × meios corações perdidos − piso(ticks / 30)`. A classificação compara vitórias primeiro. Em empate, compara a mediana da diferença de placar nas seeds que ambos venceram. O avaliador gerencia o manifesto de seeds reservadas.

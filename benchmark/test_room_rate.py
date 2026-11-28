@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from room_rate import MARKER, measure, measure_ab
+from room_rate import MARKER, measure, measure_ab, summarize_aim
 
 
 def sample(kind, number, time_ms, value):
@@ -13,6 +13,24 @@ def sample(kind, number, time_ms, value):
 
 
 class RoomRateTest(unittest.TestCase):
+    def test_aim_keeps_observed_recovery_and_censoring_separate(self):
+        trace = {
+            "version": 1, "decision_ticks": 19, "line_ticks": 10, "tear_hits": 1,
+            "episodes": [
+                {"loss_tick": 3, "recovery_tick": 6, "hit_tick": 8, "hit_id": 1, "stop_tick": 20},
+                {"loss_tick": 7, "recovery_tick": 12, "hit_tick": 8, "hit_id": 1, "stop_tick": 20},
+                {"loss_tick": 19, "stop_tick": 20},
+            ],
+        }
+        result = summarize_aim([{"ticks": 20, "aim_trace": trace}])
+        self.assertEqual(result["tear_hits"], 1)
+        self.assertEqual(result["observed_without_line_ticks"], 9)
+        self.assertEqual(result["median_line_recovery_ticks"], 4)
+        self.assertEqual(result["median_next_hit_ticks"], 3)
+        self.assertEqual((result["line_censored"], result["hit_censored"], result["hits_before_line"]), (1, 1, 1))
+        with self.assertRaisesRegex(ValueError, "rastreio da mira ausente"):
+            summarize_aim([{"ticks": 20}])
+
     def test_ab_counts_damage_and_rejects_unequal_starting_health(self):
         lines = []
         for condition in range(1, 5):
