@@ -145,3 +145,18 @@ Em um ensaio controlado do [controlador de baús](../benchmark/CHEST_LOOT.md), u
 ## Classificação sintética
 
 A regressão logística v1 obteve **86,23%** de acurácia em 3.000 exemplos de validação, após aprender em 9.000 exemplos. A classe majoritária escolhida no treino acertou **59,00%** na mesma validação. Cada exemplo sorteia a posição relativa e a velocidade de um único projétil e aplica uma regra matemática de rótulo binário. O painel varia a escala da velocidade e, com `count`, o limiar da regra de rótulo. O [painel de três lotes](../training/generalization_summary.md) ficou entre 74,17% e 88,33% de acurácia, com baselines entre 56,00% e 62,00%. São métricas de classificação de estados sintéticos. O conjunto final reservado permanece por implementar.
+## Lote piloto de runs completas
+
+Em 28 de novembro de 2026, uma instância do Repentance+ no mudo rodou três seeds de desenvolvimento em sequência. O objetivo configurado foi Mom. O lote usou combate V3 e navegação `visible-plate-breach-v4` fixos. As seeds deste piloto devem ficar fora da avaliação final.
+
+| Seed | Último andar | Salas visitadas / limpas | Dano em meios corações | Desfecho |
+| --- | --- | ---: | ---: | --- |
+| `LC0B ZRNN` | Basement I | 8 / 4 | 6 | Morte |
+| `M9M1 AK88` | Catacombs II | 43 / 28 | 23 | Morte na sala de Bumbino |
+| `BBND 6ML0` | Basement I | 3 / 2 | 0 | Travamento de navegação |
+
+Na segunda run, o agente venceu Gemini, Duke of Flies e The Frail. Pegou Friend Zone, Meat!, Polyphemus, Unicorn Stump e Midnight Snack, nessa ordem. Começou com o D6 e trocou pelo Unicorn Stump. A política do piloto não emitia o comando de item ativo. Na terceira run, começou com o D6 e pegou Multidimensional Baby. A porta aberta da sala do tesouro permanecia marcada como bloqueada pelo controlador. A revisão seguinte tem um teste simulado específico para esse caso.
+
+O lote durou 1.208,543 s, equivalente a 8,94 partidas/h nessas seeds. A mediana em 323 intervalos de combate foi 30 ticks/s, com percentil 5 de 29,97. Nos 148 intervalos com o produtor de vídeo contínuo, a mediana foi 30 ticks/s e o mínimo foi 29,56. O consumo mediano do processo foi 547 MiB de RAM residente, 0,256 de um núcleo de CPU e 1% de atividade de GPU. A memória disponível do sistema chegou a 5.343 MiB. O teste mediu uma instância em um Ryzen 7 7800X3D, 32 GB de RAM e RTX 2060. A capacidade com várias instâncias depende de isolar os perfis e medir o rendimento agregado com a mesma carga.
+
+O OBS capturou somente a janela do jogo. As runs dois e três têm gravações locais sem áudio. A prévia perdeu quadros em alguns momentos enquanto o jogo continuava emitindo telemetria. O [painel local](../dashboard/README.md) oferece os trechos disponíveis e a rota por andar. O [benchmark de estratégia](../strategy/README.md) usa simulações pareadas para medir decisões de rota, build e loja.

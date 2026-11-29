@@ -1,6 +1,7 @@
 local mod = RegisterMod("Isaac Agent Run Audit", 1)
 local game, json = Game(), require("json")
 local run, ids
+local d6 = CollectibleType.COLLECTIBLE_D6
 
 local function emit(event, data)
     local level = game:GetLevel()
@@ -44,6 +45,25 @@ local function scanInventory(player, baseline)
     end
 end
 
+local function scanActives(player)
+    local d6Ready = false
+    for slot = 0, 3 do
+        local id = player:GetActiveItem(slot)
+        local charge = id > 0 and player:GetActiveCharge(slot) or 0
+        local battery = id > 0 and player:GetBatteryCharge(slot) or 0
+        local previous = run.actives[slot]
+        if (previous or id > 0) and (not previous or previous.item_id ~= id
+            or previous.charge ~= charge or previous.battery_charge ~= battery) then
+            local state = {slot=slot,item_id=id,charge=charge,battery_charge=battery,
+                previous_item_id=previous and previous.item_id or 0}
+            run.actives[slot] = state
+            emit("active_state", state)
+        end
+        if id == d6 and not player:NeedsCharge(slot) then d6Ready = true end
+    end
+    return d6Ready
+end
+
 local function scanResources(player, baseline)
     local current = {coins=player:GetNumCoins(), bombs=player:GetNumBombs(), keys=player:GetNumKeys(),
                      red_half_hearts=player:GetHearts(), soul_half_hearts=player:GetSoulHearts()}
@@ -59,21 +79,69 @@ end
 local function room()
     if not run then return end
     run.visit, run.contacts = run.visit + 1, {}
+    run.offers, run.bosses, run.d6Offers = {}, {}, {}
     local current = game:GetRoom()
     run.clear = current:IsClear()
     emit("room", {first=current:IsFirstVisit(), room_type=current:GetType(), clear=run.clear})
 end
 
+local function visible(entity)
+    if not entity.Visible or entity.Color.A <= 0 or entity:GetSprite().Color.A <= 0 then return false end
+    local point = Isaac.WorldToScreen(entity.Position + entity.PositionOffset)
+    return point.X >= 0 and point.Y >= 0 and point.X < Isaac.GetScreenWidth()
+        and point.Y < Isaac.GetScreenHeight()
+end
+
+local function entityKey(entity)
+    return tostring(entity.Index) .. ":" .. tostring(entity.InitSeed)
+end
+
+local function emitOffer(event, key, item, id, blind, price, roomType)
+    emit(event, {entity=key,item_id=item and id or nil,name=item and item.Name or nil,
+        hidden=blind,price=price,room_type=roomType})
+end
+
+local function observeOffersAndBosses(d6Ready)
+    local blind = (game:GetLevel():GetCurses() & LevelCurse.CURSE_OF_BLIND) ~= 0
+    local config = Isaac.GetItemConfig()
+    local roomType = game:GetRoom():GetType()
+    for _, entity in ipairs(Isaac.GetRoomEntities()) do
+        local pedestal = entity.Type == EntityType.ENTITY_PICKUP
+            and entity.Variant == PickupVariant.PICKUP_COLLECTIBLE and entity.SubType > 0
+        if (pedestal or entity:IsBoss()) and visible(entity) then
+            local key = entityKey(entity)
+            if pedestal then
+                local pickup = entity:ToPickup()
+                local item = not blind and config:GetCollectible(entity.SubType) or nil
+                local state = tostring(item and entity.SubType) .. ":" .. tostring(pickup.Price)
+                if run.offers[key] ~= state then
+                    run.offers[key] = state
+                    emitOffer("pedestal_offer", key, item, entity.SubType, blind, pickup.Price, roomType)
+                end
+                if d6Ready and run.d6Offers[key] ~= state then
+                    run.d6Offers[key] = state
+                    emitOffer("d6_pedestal_ready", key, item, entity.SubType, blind, pickup.Price, roomType)
+                end
+            elseif not run.bosses[key] then
+                run.bosses[key] = true
+                emit("boss_seen", {entity=key,type=entity.Type,variant=entity.Variant,
+                    subtype=entity.SubType,room_type=roomType})
+            end
+        end
+    end
+end
+
 mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
     if game:GetNumPlayers() ~= 1 then return end
     ids = ids or itemIds()
-    run = {seq=0, visit=0, counts={}, contacts={}, resources={}}
+    run = {seq=0, visit=0, counts={}, contacts={}, resources={}, actives={}}
     local player = Isaac.GetPlayer(0)
     emit("start", {seed=game:GetSeeds():GetStartSeedString(), continued=continued,
                    player_type=player:GetPlayerType(), difficulty=game.Difficulty, challenge=game.Challenge})
     room()
     scanInventory(player, true)
     scanResources(player, true)
+    scanActives(player)
 end)
 
 mod:AddCallback(ModCallbacks.MC_POST_NEW_ROOM, room)
@@ -92,10 +160,24 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE, function()
     if not run then return end
     local player = Isaac.GetPlayer(0)
     scanResources(player, false)
-    if game:GetFrameCount() % 5 == 0 then scanInventory(player, false) end
+    if game:GetFrameCount() % 5 == 0 then
+        scanInventory(player, false)
+        observeOffersAndBosses(scanActives(player))
+    end
     local clear = game:GetRoom():IsClear()
     if run.clear ~= clear then emit("room_status", {clear=clear}) end
     run.clear = clear
+end)
+
+mod:AddCallback(ModCallbacks.MC_USE_ITEM, function(_, id, _, _, flags, slot)
+    if run then emit("active_use", {item_id=id,use_flags=flags,slot=slot}) end
+end)
+
+mod:AddCallback(ModCallbacks.MC_POST_NPC_DEATH, function(_, npc)
+    if run and npc:IsBoss() then
+        emit("boss_death", {entity=entityKey(npc),type=npc.Type,variant=npc.Variant,
+            subtype=npc.SubType,room_type=game:GetRoom():GetType()})
+    end
 end)
 
 local function finish(outcome)
@@ -103,6 +185,7 @@ local function finish(outcome)
     local player = Isaac.GetPlayer(0)
     scanInventory(player, false)
     scanResources(player, false)
+    scanActives(player)
     emit("end", {outcome=outcome})
     run = nil
 end

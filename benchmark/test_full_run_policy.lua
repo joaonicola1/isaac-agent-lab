@@ -138,6 +138,47 @@ IsaacAgentPair.navigation_revision="visible-plate-brake-v5"
 start(false)
 assert(events[#events].navigation_revision=="visible-plate-brake-v5" and IsaacAgentPair.stop)
 IsaacAgentPair.stop()
+
+-- A treasure exit is still physically open after the engine rejects its first path.
+local roomId,roomType,entering=84,1,false
+level.GetCurrentRoomIndex=function() return roomId end
+room.GetType=function() return roomType end
+room.IsClear=function() return true end
+room.GetGridSize=function() return 15 end
+room.GetGridWidth=function() return 5 end
+function room:GetGridPosition(i) return Vector(40+40*(i%5),80+40*math.floor(i/5)) end
+function room:GetGridIndex(p) return math.floor((p.X-20)/40)+5*math.floor((p.Y-60)/40) end
+room.GetGridCollisionAtPos=function() return 0 end
+room.CheckLine=function() return not entering end
+room.GetGridEntity=function() return nil end
+local treasureDoor={Position=Vector(20,120),TargetRoomType=4,
+    IsOpen=function() return true end,IsLocked=function() return false end}
+local backDoor={Position=Vector(220,120),TargetRoomType=1,
+    IsOpen=function() return true end,IsLocked=function() return false end}
+room.GetDoor=function(_,i)
+    if roomId==84 and i==0 then return treasureDoor end
+    if roomId==82 and i==2 then return backDoor end
+end
+IsaacAgentPair.navigation_revision="visible-treasure-exit-retry-v6"
+player.Position=Vector(60,120)
+start(false)
+step()
+roomId,roomType,entering=82,4,true
+player.Position=Vector(180,120)
+hooks[2]()
+player.Position=Vector(100,120)
+step()
+for _=1,45 do step() end
+assert(hooks[8](nil,{ToPlayer=function() return player end},0,ButtonAction.ACTION_RIGHT)==1,
+    "retry the visible exit via physically clear floor")
+local retried=false
+for _,event in ipairs(events) do
+    if event.event=="door_retry" and event.reason=="open_treasure_entry" then retried=true end
+end
+assert(retried,"observe bounded retry after the first engine path failure")
+IsaacAgentPair.stop()
+
+IsaacAgentPair.navigation_revision="visible-plate-brake-v5"
 local oldInclude=include
 function include(name)
     if name=="run_breach" then return {id="visible-plate-breach-v4"} end

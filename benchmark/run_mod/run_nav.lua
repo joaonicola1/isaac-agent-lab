@@ -107,9 +107,8 @@ function nav.remembered(room,visible,memory)
     }
 end
 
--- Ground checks for a nearby pressure plate only. CheckLine also applies the
--- engine's pathfinding weights. If that query fails, verify a body-width strip
--- against the physically visible collision grid before proposing an ordinary input.
+-- CheckLine also applies the engine's pathfinding weights. A fallback can
+-- verify a body-width strip against the physically visible collision grid.
 local function floorStrip(room,a,b,radius)
     local dx,dy=b.X-a.X,b.Y-a.Y
     local count=math.max(1,math.ceil(math.max(math.abs(dx),math.abs(dy))/8))
@@ -125,12 +124,15 @@ local function floorStrip(room,a,b,radius)
     return true
 end
 
+function nav.visibleFloorPath(room,from,target,radius)
+    local ground=setmetatable({CheckLine=function(_,a,b) return floorStrip(room,a,b,radius) end},{__index=room})
+    return nav.path(ground,from,target)
+end
+
 function nav.platePath(room,from,target,radius)
     local step,ok=nav.path(room,from,target)
     if ok then return step,true,"engine_path" end
-    -- Aim for the plate centre. The engine still decides when Isaac presses it.
-    local ground=setmetatable({CheckLine=function(_,a,b) return floorStrip(room,a,b,radius) end},{__index=room})
-    step,ok=nav.path(ground,from,target)
+    step,ok=nav.visibleFloorPath(room,from,target,radius)
     if ok then return step,true,"visible_ground" end
     return nil,false,"unreachable"
 end
