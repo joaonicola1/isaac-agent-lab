@@ -28,6 +28,8 @@ Um produtor local pode gravar JPEGs da janela do jogo, de forma atômica, em `be
 
 Para guardar um trecho, grave um MP4 finalizado de até 32 MiB como `benchmark/captures/<lote>/<id>.mp4`. O detalhe da partida o mostra em **Trecho gravado**. Em Windows, se a troca atômica de JPEG falhar porque um leitor está com o arquivo aberto, o produtor pode tentar novamente e pular o quadro se necessário. A data de entrega de um quadro pode ser posterior à captura original, portanto o atraso de ponta a ponta precisa ser medido no produtor.
 
+Quando houver partidas simultâneas, `/api/runs` informa cada fonte em `videos`, identificada pelo lote e pelo ID da tentativa. O navegador consulta somente `GET /api/frame/<lote>/<id>` da partida selecionada. O endpoint anterior `GET /api/frame` continua disponível quando existe exatamente uma fonte ativa.
+
 ## Entradas
 
 - O painel lê `benchmark/captures/<lote>/*.log` com eventos JSON `ISAAC_RUN` e `ISAAC_AUDIT`. Cada início do controlador abre uma tentativa distinta. De preferência, use um arquivo por tentativa. Ao ler um arquivo em gravação, o painel espera a quebra de linha final para processar o último evento.

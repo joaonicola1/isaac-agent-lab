@@ -382,24 +382,32 @@ def capture_data(root, now):
     return rows, issues
 
 
-def current_frame(root, now):
-    """Read only the fresh, run-named JPEG selected by a local live manifest."""
+def active_frames(root, now, batch=None, run_id=None):
+    """Yield fresh JPEGs authorized by local live manifests."""
     if not root.is_dir() or root.resolve() != root:
-        return None
-    available = []
-    for directory in root.iterdir():
+        return
+    if batch is not None and (not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", batch)
+                              or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", run_id or "")):
+        return
+    directories = root.iterdir() if batch is None else (root / batch,)
+    for directory in directories:
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", directory.name):
+            continue
         if not directory.is_dir() or not inside(directory, root):
             continue
         try:
             manifest = read_json(directory / "live.json", root)
             if not manifest or manifest.get("schema_version") != 1 or not isinstance(manifest.get("runs"), list):
                 continue
+            seen = set()
             for trial in manifest["runs"][:300]:
                 if not isinstance(trial, dict):
                     continue
                 status = live_state(text(trial.get("status")), manifest.get("updated_at"), now)
                 identifier = text(trial.get("id"))
-                if status != "running" or not identifier or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", identifier):
+                if (status != "running" or not identifier or identifier in seen
+                        or (run_id is not None and identifier != run_id)
+                        or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", identifier)):
                     continue
                 frame = directory / (identifier + ".jpg")
                 if not frame.is_file() or not inside(frame, root):
@@ -410,10 +418,17 @@ def current_frame(root, now):
                 with frame.open("rb") as handle:
                     data = handle.read(MAX_FRAME + 1)
                 if len(data) <= MAX_FRAME and data.startswith(bytes.fromhex("ffd8ff")) and data.endswith(bytes.fromhex("ffd9")):
-                    available.append(({"batch": directory.name, "id": identifier}, data))
+                    seen.add(identifier)
+                    yield {"batch": directory.name, "id": identifier}, data
         except (OSError, ValueError):
             continue
-    return available[0] if len(available) == 1 else None
+
+
+def current_frame(root, now):
+    """Keep the singular endpoint available when the stream is unambiguous."""
+    frames = active_frames(root, now)
+    frame = next(frames, None)
+    return frame if next(frames, None) is None else None
 
 
 def replay_file(root, batch, identifier):
@@ -453,14 +468,19 @@ class Handler(BaseHTTPRequestHandler):
         if requested.path == "/api/runs":
             rows, issues = capture_data(self.server.captures, now)
             groups, pairs = metrics(rows)
-            frame = current_frame(self.server.captures, now)
+            videos = [info for info, _ in active_frames(self.server.captures, now)]
             body = json.dumps({
                 "updated_at": now.isoformat(), "issues": issues, "runs": rows,
-                "policies": groups, "pairs": pairs, "video": frame[0] if frame else None,
+                "policies": groups, "pairs": pairs, "videos": videos,
+                "video": videos[0] if len(videos) == 1 else None,
             }, ensure_ascii=False, allow_nan=False).encode("utf-8")
             content_type = "application/json; charset=utf-8"
-        elif requested.path == "/api/frame":
-            frame = current_frame(self.server.captures, now)
+        elif requested.path == "/api/frame" or requested.path.startswith("/api/frame/"):
+            if requested.path == "/api/frame":
+                frame = current_frame(self.server.captures, now)
+            else:
+                parts = requested.path.split("/")
+                frame = next(active_frames(self.server.captures, now, *parts[3:]), None) if len(parts) == 5 else None
             if frame is None:
                 self.send_error(HTTPStatus.NOT_FOUND)
                 return

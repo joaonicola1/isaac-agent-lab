@@ -132,6 +132,58 @@ class CaptureTests(unittest.TestCase):
         self.write("live.json", json.dumps(manifest))
         self.assertIsNone(current_frame(self.root, self.now))
 
+    def test_http_frames_are_isolated_by_batch_and_attempt(self):
+        def camera(batch, name, content, age=0):
+            directory = self.root / batch
+            directory.mkdir(exist_ok=True)
+            manifest = {"schema_version": 1, "updated_at": self.now.isoformat(),
+                        "runs": [{"id": name, "status": "running"}]}
+            (directory / "live.json").write_text(json.dumps(manifest), encoding="utf-8")
+            frame = directory / (name + ".jpg")
+            frame.write_bytes(content)
+            mtime = self.now.timestamp() - age
+            os.utime(frame, (mtime, mtime))
+
+        first = bytes.fromhex("ffd8ff0102ffd9")
+        second = bytes.fromhex("ffd8ff0304ffd9")
+        camera("lote", "A", first)
+        camera("segundo", "A", second)
+        camera("atrasado", "B", first, age=10)
+        camera("invalido", "C", b"not a jpeg")
+        server = serve(0, self.root)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(thread.join, 2)
+        self.addCleanup(server.shutdown)
+
+        def request(route):
+            connection = http.client.HTTPConnection(*server.server_address, timeout=3)
+            try:
+                connection.request("GET", route)
+                response = connection.getresponse()
+                return response.status, response.headers, response.read()
+            finally:
+                connection.close()
+
+        status, _, body = request("/api/runs")
+        self.assertEqual(status, 200)
+        payload = json.loads(body)
+        self.assertCountEqual(payload["videos"], [{"batch": "lote", "id": "A"},
+                                                 {"batch": "segundo", "id": "A"}])
+        self.assertIsNone(payload["video"])
+        for batch, fixture in (("lote", first), ("segundo", second)):
+            code, headers, body = request(f"/api/frame/{batch}/A")
+            self.assertEqual((code, body), (200, fixture))
+            self.assertEqual(headers["X-Isaac-Stream"], f"{batch}/A")
+            self.assertEqual(headers["Cache-Control"], "no-store")
+        for route in ("/api/frame", "/api/frame/atrasado/B", "/api/frame/invalido/C",
+                      "/api/frame/lote/B", "/api/frame/%2e%2e/A", "/api/frame/lote/A/extra"):
+            self.assertEqual(request(route)[0], 404, route)
+        (self.root / "segundo" / "A.jpg").unlink()
+        status, headers, body = request("/api/frame")
+        self.assertEqual((status, headers["X-Isaac-Stream"], body), (200, "lote/A", first))
+
     def test_http_loopback_paths_and_text_rendering(self):
         self.write("A.log", event("RUN", "start", run_id="A", seed="<img src=x onerror=alert(1)>", combat_policy="v1"))
         (self.batch / "A.mp4").write_bytes(b"\x00\x00\x00\x14ftypisom12345678")

@@ -69,7 +69,7 @@ function useData() {
   return { data, error: Boolean(failedAt), failedAt };
 }
 
-function useFrame(source) {
+function useFrame(source, selective) {
   const [frame, setFrame] = useState(null);
   const [fresh, setFresh] = useState(false);
   const batch = source?.batch;
@@ -82,9 +82,10 @@ function useFrame(source) {
     let currentUrl;
     let previousUrl;
     const stream = encodeURIComponent(batch) + "/" + encodeURIComponent(id);
+    const endpoint = selective ? "/api/frame/" + stream : "/api/frame";
     async function read() {
       try {
-        const response = await fetch("/api/frame", { cache: "no-store", signal: AbortSignal.timeout(1300) });
+        const response = await fetch(endpoint, { cache: "no-store", signal: AbortSignal.timeout(1300) });
         if (!response.ok || response.headers.get("X-Isaac-Stream") !== stream) throw new Error("Quadro indisponível");
         const received = await response.blob();
         if (closed) return;
@@ -107,7 +108,7 @@ function useFrame(source) {
       if (previousUrl) URL.revokeObjectURL(previousUrl);
       setFrame(null);
     };
-  }, [batch, id]);
+  }, [batch, id, selective]);
   return { frame: frame?.batch === batch && frame?.id === id ? frame : null, fresh };
 }
 
@@ -119,12 +120,11 @@ function Metric({ icon: Icon, title, value, detail }) {
   </div>;
 }
 
-function Video({ run, video }) {
-  const matches = run && run.batch === video?.batch && run.id === video?.id;
-  const { frame, fresh } = useFrame(matches ? video : null);
+function Video({ run, video, selective }) {
   const [view, setView] = useState("live");
   useEffect(() => { setView(run?.replay && run.status !== "running" ? "replay" : "live"); }, [run?.key, run?.status, run?.replay]);
   const replay = view === "replay" && run?.replay;
+  const { frame, fresh } = useFrame(!replay && run?.status === "running" ? video : null, selective);
   const live = !replay && fresh && frame;
   const seconds = video?.latest_lag_s ?? video?.lag_s;
   const state = replay ? "Trecho gravado" : live ? "Ao vivo com atraso" : run?.status === "running" ? "Transmissão parada" : "Sem transmissão ao vivo";
@@ -255,8 +255,11 @@ function App() {
     const rank = row => row.status === "running" ? 0 : row.status === "queued" ? 1 : row.scope === "run" ? 2 : 3;
     return rank(left) - rank(right) || right.batch.localeCompare(left.batch);
   }), [data, stale]);
-  const liveKey = runs.find(row => data?.video?.batch === row.batch && data?.video?.id === row.id && row.status === "running")?.key;
-  const chosen = runs.find(row => row.key === selection) ?? runs.find(row => row.key === liveKey) ?? runs[0];
+  const selective = Array.isArray(data?.videos);
+  const videos = selective ? data.videos : data?.video ? [data.video] : [];
+  const sourceFor = row => videos.find(source => row?.batch === source.batch && row?.id === source.id);
+  const chosen = runs.find(row => row.key === selection)
+    ?? runs.find(row => row.status === "running" && sourceFor(row)) ?? runs[0];
   const natural = runs.filter(row => row.scope === "run");
   const history = chosen?.timeline ?? [];
   function select(key) {
@@ -286,7 +289,7 @@ function App() {
       </div>
       {(error || !!data?.issues) && <p role="status" className="rounded-lg border border-amber-300/20 bg-amber-300/10 px-3 py-2 text-sm text-amber-100">{error ? "Conexão indisponível. Exibindo a última leitura disponível." : fmt(data.issues) + " capturas ou manifestos com registros ilegíveis."}</p>}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2.2fr)_minmax(300px,1fr)]">
-        <Video run={chosen} video={error ? null : data?.video} />
+        <Video run={chosen} video={error ? null : sourceFor(chosen)} selective={selective} />
         <RunList rows={runs} total={runs.length} chosen={chosen?.key} select={select} />
       </div>
       {chosen?.navigation?.open_blocked_door && chosen.navigation.idle_ticks >= 900 && <p className="rounded-lg border border-amber-300/20 bg-amber-300/10 px-3 py-2 text-sm text-amber-100">
