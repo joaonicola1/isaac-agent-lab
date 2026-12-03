@@ -178,6 +178,73 @@ end
 assert(retried,"observe bounded retry after the first engine path failure")
 IsaacAgentPair.stop()
 
+-- Replay-shaped choice: two free, visible passive pedestals in room 82.
+local curse=0
+LevelCurse={CURSE_OF_BLIND=64}
+level.GetCurses=function() return curse end
+StageType={STAGETYPE_REPENTANCE=4,STAGETYPE_REPENTANCE_B=5}
+PickupVariant={PICKUP_COLLECTIBLE=100}
+ItemType={ITEM_ACTIVE=3}
+EntityType.ENTITY_PICKUP=5
+GridCollisionClass.COLLISION_SOLID=3
+entering=false
+local beamQuality,orbQuality=3,1  -- controlled test inputs, independent of installed balance
+Isaac.GetItemConfig=function() return {GetCollectible=function(_,id)
+    return {Quality=id==397 and beamQuality or orbQuality,Type=1}
+end} end
+local function pedestal(id,cell,index)
+    local e={Index=index,SubType=id,Type=5,Variant=100,Price=0,Position=room:GetGridPosition(cell),
+        PositionOffset=Vector(0,0),Visible=true,Color={A=1}}
+    e.GetSprite=function() return {Color={A=1},GetAnimation=function() return "Idle" end} end
+    e.ToPickup=function() return e end
+    e.IsActiveEnemy=function() return false end
+    return e
+end
+local beam,orb
+local function choose(enabled,beamCell,orbCell,hide)
+    IsaacAgentPair.pickup_revision=enabled and "visible-pedestal-choice-v1" or nil
+    player.Position=room:GetGridPosition(5)
+    beam,orb=pedestal(397,beamCell,2),pedestal(675,orbCell,3)
+    if hide then
+        for _,e in ipairs({beam,orb}) do
+            e.SubType=nil
+            setmetatable(e,{__index=function(_,k) if k=="SubType" then error("hidden identity read") end end})
+        end
+    end
+    Isaac.GetRoomEntities=function() return {orb,beam} end
+    start(false)
+    step()
+    local ev=events[#events]
+    assert(ev.event=="pedestal")
+    return ev
+end
+local ev=choose(false,8,6)
+assert(ev.item_id==675,"original controller continues to select nearer pedestal")
+ev=choose(true,8,6)
+assert(ev.item_id==397 and ev.choice_reason=="visible_quality" and ev.grid==8 and ev.pickup_revision==IsaacAgentPair.pickup_revision)
+assert(hooks[8](nil,{ToPlayer=function() return player end},0,ButtonAction.ACTION_RIGHT)==0,
+    "take an available path around the competing pedestal")
+ev=choose(true,6,8)
+assert(ev.item_id==397,"reversed distance still chooses the higher quality")
+beamQuality=orbQuality
+ev=choose(true,8,6)
+assert(ev.item_id==397 and ev.choice_reason=="starting_build_tie","starting Isaac chooses the tear benefit at equal quality")
+local seen=#events
+player.Position=room:GetGridPosition(6)
+step()
+assert(#events==seen,"nearer losing pedestal does not replace a reachable selected target")
+curse=64
+ev=choose(true,8,6,true)
+assert(ev.item_id==nil and ev.quality==nil and ev.grid==6,"curse falls back to distance without looking up the hidden subtype")
+curse=0
+level.GetStageType=function() return StageType.STAGETYPE_REPENTANCE end
+ev=choose(true,8,6,true)
+assert(ev.item_id==nil and ev.grid==6,"unidentified alternate treasure uses only visible positions")
+level.GetStageType=function() return 0 end
+IsaacAgentPair.pickup_revision=nil
+IsaacAgentPair.stop()
+print("OK: real offer IDs, swapped distance, quality/tie, stable target, detour and concealed identity")
+
 IsaacAgentPair.navigation_revision="visible-plate-brake-v5"
 local oldInclude=include
 function include(name)

@@ -6,6 +6,7 @@ local search=setting~="original" and include("run_short_search") or nil
 local breach=setting=="driver" and include("run_breach") or nil
 local breachId="visible-plate-breach-v4"
 local brakeId="visible-plate-brake-v5"
+local pickupId="visible-pedestal-choice-v1"
 local exitRetryId="visible-treasure-exit-retry-v6"
 local function breachReady(revision)
     return type(breach)=="table" and breach.id==breachId and type(breach.tick)=="function" and type(breach.plan)=="function"
@@ -28,7 +29,7 @@ local function log(event,data)
     local level=game:GetLevel()
     data.v,data.event,data.tick="run-v1",event,state.tick
     data.combat_policy,data.run_id=state.policyId,state.runId
-    data.navigation_revision=state.navRevision
+    data.navigation_revision,data.pickup_revision=state.navRevision,state.pickupRevision
     data.stage,data.stage_type,data.room_id=level:GetStage(),level:GetStageType(),level:GetCurrentRoomIndex()
     Isaac.DebugString("ISAAC_RUN "..json.encode(data))
 end
@@ -152,7 +153,7 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED,function(_,continued)
     elseif selected=="v3" then policyId,choose=search.contactId,search.chooseWithContact end
     state={tick=0,progress=0,mode="start",nItems=p:GetCollectibleCount(),hp=health(p),
         hpLoss=0,contactOverrides=0,policyId=policyId,choose=choose,notify=pair and pair.finish,
-        runId=pair and pair.run_id,pair=pair,
+        runId=pair and pair.run_id,pair=pair,pickupRevision=pair and pair.pickup_revision==pickupId and pickupId or nil,
         navRevision=pair and pair.navigation_revision=="visible-frontier-v2" and "visible-frontier-v2" or "visible-plate-retry-v3"}
     if wantsBreach then state.navRevision,state.usesBreach=revision,true end
     if pair then
@@ -175,11 +176,26 @@ local function focus(key,event,fields)
     return state.tick-state.focusSince
 end
 
+local function concealed(pickup)
+    local level=game:GetLevel()
+    if (level:GetCurses() & LevelCurse.CURSE_OF_BLIND)~=0 then return true end
+    if pickup.IsBlind then return pickup:IsBlind() end
+    -- Vanilla's alternate treasure rooms may show a question mark without the curse.
+    local stage=level:GetStageType()
+    return game:GetRoom():GetType()==RoomType.ROOM_TREASURE and
+        (stage==StageType.STAGETYPE_REPENTANCE or stage==StageType.STAGETYPE_REPENTANCE_B)
+end
+
 local function desirability(p,e)
     local pickup=e:ToPickup()
     if not pickup or pickup.Price~=0 then return end
     local v=pickup.Variant
-    if v==PickupVariant.PICKUP_COLLECTIBLE and pickup.SubType>0 then return 1 end
+    if v==PickupVariant.PICKUP_COLLECTIBLE then
+        if state.pickupRevision and concealed(pickup) then
+            if pickup:GetSprite():GetAnimation()~="Empty" then return 1,true end
+        elseif pickup.SubType>0 then return 1 end
+        return
+    end
     if v==PickupVariant.PICKUP_HEART then
         if pickup.SubType==HeartSubType.HEART_SOUL or pickup.SubType==HeartSubType.HEART_HALF_SOUL
             or pickup.SubType==HeartSubType.HEART_BLACK or p:GetHearts()<p:GetMaxHearts() then return 2 end
@@ -187,24 +203,77 @@ local function desirability(p,e)
     if v==PickupVariant.PICKUP_KEY or v==PickupVariant.PICKUP_BOMB or v==PickupVariant.PICKUP_COIN then return 3 end
 end
 
+local function avoidOtherPedestals(room,candidates,target)
+    -- Block competing occupied cells only for this walking query. The engine owns collection.
+    local blocked={}
+    for _,other in ipairs(candidates) do
+        if other.priority==1 and other~=target then blocked[room:GetGridIndex(other.entity.Position)]=true end
+    end
+    return setmetatable({GetGridCollisionAtPos=function(_,pos)
+        if blocked[room:GetGridIndex(pos)] then return GridCollisionClass.COLLISION_SOLID end
+        return room:GetGridCollisionAtPos(pos)
+    end},{__index=room})
+end
+
 local function collect(room,p,candidates)
+    local count,ranked,hasBeam,hasOrb=0,state.pickupRevision~=nil,false,false
+    if state.pickupRevision then
+        for _,c in ipairs(candidates) do
+            if c.priority==1 then
+                count=count+1
+                local id
+                if not c.hidden then id=c.entity.SubType end
+                c.id=id
+                local item=id and Isaac.GetItemConfig():GetCollectible(id)
+                c.key="pedestal:"..room:GetGridIndex(c.entity.Position)
+                c.quality=item and item.Quality
+                if not c.quality or item.Type==ItemType.ITEM_ACTIVE then ranked=false end
+                hasBeam,hasOrb=hasBeam or id==397,hasOrb or id==675
+            end
+        end
+    end
+    local beamTie=ranked and hasBeam and hasOrb and p:GetCollectibleCount()<=1
     table.sort(candidates,function(a,b)
         if a.priority~=b.priority then return a.priority<b.priority end
+        if a.priority==1 and state.pickupRevision then
+            if ranked and a.quality~=b.quality then return a.quality>b.quality end
+            if beamTie and (a.id==397)~=(b.id==397) then return a.id==397 end
+            if ranked and (state.focus==a.key)~=(state.focus==b.key) then return state.focus==a.key end
+        end
+        if a.distance==b.distance and state.pickupRevision then return a.entity.Index<b.entity.Index end
         return a.distance<b.distance
     end)
-    for _,candidate in ipairs(candidates) do
+    for index,candidate in ipairs(candidates) do
         local e=candidate.entity
         -- One choice per pedestal per visit prevents swapping active items forever.
         local pedestal=e.Variant==PickupVariant.PICKUP_COLLECTIBLE
         local key=pedestal and ("pedestal:"..room:GetGridIndex(e.Position)) or ("pickup:"..e.Index)
-        if pedestal and state.pedestals[key] and state.pedestals[key]~=e.SubType then state.skipped[key]=true end
+        local id
+        if state.pickupRevision and pedestal then id=candidate.id
+        else id=e.SubType end
+        if pedestal and state.pedestals[key] and
+            (state.pedestals[key]~=(id or "unknown") or (candidate.hidden and e:ToPickup().Touched)) then
+            state.skipped[key]=true
+        end
         if not state.skipped[key] then
-            local step,reachable=nav.path(room,p.Position,e.Position)
+            local route=room
+            if ranked and count>1 and pedestal then route=avoidOtherPedestals(room,candidates,candidate) end
+            local step,reachable=nav.path(route,p.Position,e.Position)
             if reachable then
-                local age=focus(key,pedestal and "pedestal" or nil,{item_id=e.SubType})
+                local reason
+                if state.pickupRevision and pedestal then
+                    if index>1 then reason="reachable_fallback"
+                    elseif ranked and count>1 then
+                        if candidate.quality~=candidates[2].quality then reason="visible_quality"
+                        elseif beamTie and candidate.id==397 then reason="starting_build_tie"
+                        else reason="distance_or_current_target" end
+                    else reason="distance_or_current_target" end
+                end
+                local age=focus(key,pedestal and "pedestal" or nil,{item_id=id,quality=candidate.quality,
+                    choice_reason=reason,grid=state.pickupRevision and pedestal and room:GetGridIndex(e.Position) or nil})
                 if age<180 then
                     state.mode=pedestal and "pedestal" or "pickup"
-                    if pedestal then state.pedestals[key]=e.SubType end
+                    if pedestal then state.pedestals[key]=id or "unknown" end
                     walk=step
                     return true
                 end
@@ -499,8 +568,8 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
             elseif e.Type==EntityType.ENTITY_BOMB and state.usesBreach then
                 liveBomb=true
             elseif e.Type==EntityType.ENTITY_PICKUP then
-                local rank=desirability(p,e)
-                if rank then pickups[#pickups+1]={priority=rank,distance=(e.Position-p.Position):LengthSquared(),entity=e} end
+                local rank,hidden=desirability(p,e)
+                if rank then pickups[#pickups+1]={priority=rank,hidden=hidden,distance=(e.Position-p.Position):LengthSquared(),entity=e} end
             end
         end
     end
