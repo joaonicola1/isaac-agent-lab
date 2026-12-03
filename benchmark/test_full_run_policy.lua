@@ -200,10 +200,11 @@ local variant,alpha=0,1
 local pile={CollisionClass=3,GetType=function() return GridEntityType.GRID_POOP end,
     GetVariant=function() return variant end,GetSprite=function() return {Color={A=alpha}} end}
 local pileCell=room:GetGridIndex(Vector(120,120))
+local impactX=140
 function room:GetGridEntity(i) if i==pileCell then return pile end end
 function room:GetGridCollisionAtPos(p) return self:GetGridIndex(p)==pileCell and 3 or 0 end
 function room:CheckLine(a,b,kind)
-    if kind==3 and a.X>=140 and b.X<=140 and math.abs(a.Y-120)<20 then return false,Vector(140,a.Y) end
+    if kind==3 and a.X>=impactX and b.X<=impactX and math.abs(a.Y-120)<20 then return false,Vector(impactX,a.Y) end
     return true,b
 end
 room.GetDoor=function() return nil end
@@ -221,4 +222,7 @@ assert(leftShot()==0,"ignore special poop")
 variant,alpha=0,0
 hooks[3]()
 assert(leftShot()==0,"ignore invisible poop")
+alpha,impactX=1,150
+hooks[3]()
+assert(leftShot()==1,"look into the next cell when impact is reported in the empty cell in front")
 print("OK: packaged V3, leftward first-impact boundary, normal tear input and visible ordinary poop only")

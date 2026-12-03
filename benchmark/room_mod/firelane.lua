@@ -20,9 +20,15 @@ local function clearShot(room, from, target, reach, considerPoop)
     local clear, hit = room:CheckLine(from, endpoint, 3, 0, false, false)
     if clear then return axis(dx, dy), along end
     if considerPoop and hit then
-        -- Probe just inside the first cell hit by a tear, including rays travelling left or up.
+        -- A projectile hit can be reported in the empty cell immediately before
+        -- the obstacle's grid cell. Never look past an occupied first cell.
         local step = (endpoint - from) * (1 / along)
-        local cell = room:PlainPoopAt(hit + step * 0.1)
+        local impact = hit + step * 0.1
+        local cell = room:PlainPoopAt(impact)
+        if not cell and room:GetGridCollisionAtPos(impact) == GridCollisionClass.COLLISION_NONE
+            and (endpoint - impact):Dot(step) >= 20 then
+            cell = room:PlainPoopAt(impact + step * 20)
+        end
         if cell then return nil, along, axis(dx, dy), cell end
     end
 end
