@@ -1,0 +1,515 @@
+{
+  "version": 1,
+  "assumed_neutral": 0.25,
+  "assumed_return_damage": 0.25,
+  "sha256_utf8_lf": {
+    "d6_conservative.py": "965d6dfe586062724706cc50f60aa23e2add8a2860c36d621d28625c17e2e585",
+    "d6_sensitivity.py": "8b15e36bd54d3157d7299b2ca1ded05b8a3a943e8cf521d58abf60626a194800",
+    "d6.py": "3cedc097f402341ccc05ad2bc3cfdca375874cbc4af4dd3a1ae5aa2192f2cbf0",
+    "benchmark.py": "e015086f1c0779e5eba5331f48ba356c24eed5c949078d4633f9f4f52924b1f6"
+  },
+  "development": {
+    "first_seed": 160000,
+    "last_seed": 160015,
+    "pairs": 64,
+    "baseline_wins": 37,
+    "rows": [
+      {
+        "neutral": 0,
+        "return_damage": 0,
+        "frozen_vs_take": {
+          "wins": 41,
+          "only_policy": 5,
+          "only_baseline": 1,
+          "delta_pp": 6.25,
+          "ci95_pp": [
+            -1.168,
+            13.668
+          ],
+          "expected_delta_pp": 3.777,
+          "rerolls": 27,
+          "returns": 27,
+          "delta_wins_by_family": {
+            "sinergia": 2,
+            "recarga": 0,
+            "troca_ativa": 2,
+            "retorno_arriscado": 0
+          }
+        },
+        "conservative_vs_take": {
+          "wins": 41,
+          "only_policy": 4,
+          "only_baseline": 0,
+          "delta_pp": 6.25,
+          "ci95_pp": [
+            0.333,
+            12.167
+          ],
+          "expected_delta_pp": 2.438,
+          "rerolls": 15,
+          "returns": 8,
+          "delta_wins_by_family": {
+            "sinergia": 2,
+            "recarga": 0,
+            "troca_ativa": 2,
+            "retorno_arriscado": 0
+          }
+        },
+        "conservative_vs_frozen": {
+          "wins": 41,
+          "only_policy": 1,
+          "only_baseline": 1,
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            -4.473,
+            4.473
+          ],
+          "expected_delta_pp": -1.338,
+          "rerolls": 15,
+          "returns": 8,
+          "delta_wins_by_family": {
+            "sinergia": 0,
+            "recarga": 0,
+            "troca_ativa": 0,
+            "retorno_arriscado": 0
+          }
+        }
+      },
+      {
+        "neutral": 0.3,
+        "return_damage": 0.2,
+        "frozen_vs_take": {
+          "wins": 39,
+          "only_policy": 5,
+          "only_baseline": 3,
+          "delta_pp": 3.125,
+          "ci95_pp": [
+            -5.68,
+            11.93
+          ],
+          "expected_delta_pp": 0.22,
+          "rerolls": 29,
+          "returns": 27,
+          "delta_wins_by_family": {
+            "sinergia": 2,
+            "recarga": 0,
+            "troca_ativa": 0,
+            "retorno_arriscado": 0
+          }
+        },
+        "conservative_vs_take": {
+          "wins": 40,
+          "only_policy": 4,
+          "only_baseline": 1,
+          "delta_pp": 4.688,
+          "ci95_pp": [
+            -2.16,
+            11.535
+          ],
+          "expected_delta_pp": 1.01,
+          "rerolls": 15,
+          "returns": 8,
+          "delta_wins_by_family": {
+            "sinergia": 2,
+            "recarga": 0,
+            "troca_ativa": 1,
+            "retorno_arriscado": 0
+          }
+        },
+        "conservative_vs_frozen": {
+          "wins": 40,
+          "only_policy": 2,
+          "only_baseline": 1,
+          "delta_pp": 1.562,
+          "ci95_pp": [
+            -3.858,
+            6.983
+          ],
+          "expected_delta_pp": 0.79,
+          "rerolls": 15,
+          "returns": 8,
+          "delta_wins_by_family": {
+            "sinergia": 0,
+            "recarga": 0,
+            "troca_ativa": 1,
+            "retorno_arriscado": 0
+          }
+        }
+      },
+      {
+        "neutral": 0.6,
+        "return_damage": 0.4,
+        "frozen_vs_take": {
+          "wins": 35,
+          "only_policy": 2,
+          "only_baseline": 4,
+          "delta_pp": -3.125,
+          "ci95_pp": [
+            -10.458,
+            4.208
+          ],
+          "expected_delta_pp": -2.607,
+          "rerolls": 29,
+          "returns": 27,
+          "delta_wins_by_family": {
+            "sinergia": 1,
+            "recarga": 0,
+            "troca_ativa": -3,
+            "retorno_arriscado": 0
+          }
+        },
+        "conservative_vs_take": {
+          "wins": 37,
+          "only_policy": 1,
+          "only_baseline": 1,
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            -4.331,
+            4.331
+          ],
+          "expected_delta_pp": -0.835,
+          "rerolls": 15,
+          "returns": 8,
+          "delta_wins_by_family": {
+            "sinergia": 1,
+            "recarga": 0,
+            "troca_ativa": -1,
+            "retorno_arriscado": 0
+          }
+        },
+        "conservative_vs_frozen": {
+          "wins": 37,
+          "only_policy": 3,
+          "only_baseline": 1,
+          "delta_pp": 3.125,
+          "ci95_pp": [
+            -3.0,
+            9.25
+          ],
+          "expected_delta_pp": 1.773,
+          "rerolls": 15,
+          "returns": 8,
+          "delta_wins_by_family": {
+            "sinergia": 0,
+            "recarga": 0,
+            "troca_ativa": 2,
+            "retorno_arriscado": 0
+          }
+        }
+      },
+      {
+        "neutral": 0.8,
+        "return_damage": 0.75,
+        "frozen_vs_take": {
+          "wins": 30,
+          "only_policy": 0,
+          "only_baseline": 7,
+          "delta_pp": -10.938,
+          "ci95_pp": [
+            -18.141,
+            -3.734
+          ],
+          "expected_delta_pp": -6.56,
+          "rerolls": 29,
+          "returns": 27,
+          "delta_wins_by_family": {
+            "sinergia": 0,
+            "recarga": -2,
+            "troca_ativa": -5,
+            "retorno_arriscado": 0
+          }
+        },
+        "conservative_vs_take": {
+          "wins": 35,
+          "only_policy": 0,
+          "only_baseline": 2,
+          "delta_pp": -3.125,
+          "ci95_pp": [
+            -7.456,
+            1.206
+          ],
+          "expected_delta_pp": -2.795,
+          "rerolls": 15,
+          "returns": 8,
+          "delta_wins_by_family": {
+            "sinergia": 0,
+            "recarga": -1,
+            "troca_ativa": -1,
+            "retorno_arriscado": 0
+          }
+        },
+        "conservative_vs_frozen": {
+          "wins": 35,
+          "only_policy": 5,
+          "only_baseline": 0,
+          "delta_pp": 7.812,
+          "ci95_pp": [
+            1.536,
+            14.089
+          ],
+          "expected_delta_pp": 3.765,
+          "rerolls": 15,
+          "returns": 8,
+          "delta_wins_by_family": {
+            "sinergia": 0,
+            "recarga": 1,
+            "troca_ativa": 4,
+            "retorno_arriscado": 0
+          }
+        }
+      }
+    ]
+  },
+  "test": {
+    "first_seed": 180000,
+    "last_seed": 180511,
+    "pairs": 2048,
+    "baseline_wins": 990,
+    "rows": [
+      {
+        "neutral": 0,
+        "return_damage": 0,
+        "frozen_vs_take": {
+          "wins": 1102,
+          "only_policy": 120,
+          "only_baseline": 8,
+          "delta_pp": 5.469,
+          "ci95_pp": [
+            4.417,
+            6.52
+          ],
+          "expected_delta_pp": 5.936,
+          "rerolls": 1012,
+          "returns": 834,
+          "delta_wins_by_family": {
+            "sinergia": 50,
+            "recarga": 24,
+            "troca_ativa": 25,
+            "retorno_arriscado": 13
+          }
+        },
+        "conservative_vs_take": {
+          "wins": 1079,
+          "only_policy": 91,
+          "only_baseline": 2,
+          "delta_pp": 4.346,
+          "ci95_pp": [
+            3.45,
+            5.242
+          ],
+          "expected_delta_pp": 4.98,
+          "rerolls": 701,
+          "returns": 253,
+          "delta_wins_by_family": {
+            "sinergia": 47,
+            "recarga": 19,
+            "troca_ativa": 11,
+            "retorno_arriscado": 12
+          }
+        },
+        "conservative_vs_frozen": {
+          "wins": 1079,
+          "only_policy": 10,
+          "only_baseline": 33,
+          "delta_pp": -1.123,
+          "ci95_pp": [
+            -1.748,
+            -0.498
+          ],
+          "expected_delta_pp": -0.956,
+          "rerolls": 701,
+          "returns": 253,
+          "delta_wins_by_family": {
+            "sinergia": -3,
+            "recarga": -5,
+            "troca_ativa": -14,
+            "retorno_arriscado": -1
+          }
+        }
+      },
+      {
+        "neutral": 0.3,
+        "return_damage": 0.2,
+        "frozen_vs_take": {
+          "wins": 1027,
+          "only_policy": 82,
+          "only_baseline": 45,
+          "delta_pp": 1.807,
+          "ci95_pp": [
+            0.733,
+            2.881
+          ],
+          "expected_delta_pp": 2.111,
+          "rerolls": 1021,
+          "returns": 838,
+          "delta_wins_by_family": {
+            "sinergia": 23,
+            "recarga": 11,
+            "troca_ativa": -1,
+            "retorno_arriscado": 4
+          }
+        },
+        "conservative_vs_take": {
+          "wins": 1043,
+          "only_policy": 64,
+          "only_baseline": 11,
+          "delta_pp": 2.588,
+          "ci95_pp": [
+            1.771,
+            3.404
+          ],
+          "expected_delta_pp": 2.936,
+          "rerolls": 701,
+          "returns": 257,
+          "delta_wins_by_family": {
+            "sinergia": 31,
+            "recarga": 14,
+            "troca_ativa": 2,
+            "retorno_arriscado": 6
+          }
+        },
+        "conservative_vs_frozen": {
+          "wins": 1043,
+          "only_policy": 40,
+          "only_baseline": 24,
+          "delta_pp": 0.781,
+          "ci95_pp": [
+            0.016,
+            1.547
+          ],
+          "expected_delta_pp": 0.825,
+          "rerolls": 701,
+          "returns": 257,
+          "delta_wins_by_family": {
+            "sinergia": 8,
+            "recarga": 3,
+            "troca_ativa": 3,
+            "retorno_arriscado": 2
+          }
+        }
+      },
+      {
+        "neutral": 0.6,
+        "return_damage": 0.4,
+        "frozen_vs_take": {
+          "wins": 957,
+          "only_policy": 40,
+          "only_baseline": 73,
+          "delta_pp": -1.611,
+          "ci95_pp": [
+            -2.623,
+            -0.6
+          ],
+          "expected_delta_pp": -1.653,
+          "rerolls": 1023,
+          "returns": 848,
+          "delta_wins_by_family": {
+            "sinergia": -2,
+            "recarga": -4,
+            "troca_ativa": -27,
+            "retorno_arriscado": 0
+          }
+        },
+        "conservative_vs_take": {
+          "wins": 1008,
+          "only_policy": 35,
+          "only_baseline": 17,
+          "delta_pp": 0.879,
+          "ci95_pp": [
+            0.192,
+            1.566
+          ],
+          "expected_delta_pp": 0.798,
+          "rerolls": 701,
+          "returns": 263,
+          "delta_wins_by_family": {
+            "sinergia": 16,
+            "recarga": 4,
+            "troca_ativa": -5,
+            "retorno_arriscado": 3
+          }
+        },
+        "conservative_vs_frozen": {
+          "wins": 1008,
+          "only_policy": 61,
+          "only_baseline": 10,
+          "delta_pp": 2.49,
+          "ci95_pp": [
+            1.693,
+            3.288
+          ],
+          "expected_delta_pp": 2.451,
+          "rerolls": 701,
+          "returns": 263,
+          "delta_wins_by_family": {
+            "sinergia": 18,
+            "recarga": 8,
+            "troca_ativa": 22,
+            "retorno_arriscado": 3
+          }
+        }
+      },
+      {
+        "neutral": 0.8,
+        "return_damage": 0.75,
+        "frozen_vs_take": {
+          "wins": 870,
+          "only_policy": 12,
+          "only_baseline": 132,
+          "delta_pp": -5.859,
+          "ci95_pp": [
+            -6.97,
+            -4.749
+          ],
+          "expected_delta_pp": -5.692,
+          "rerolls": 1038,
+          "returns": 849,
+          "delta_wins_by_family": {
+            "sinergia": -26,
+            "recarga": -20,
+            "troca_ativa": -61,
+            "retorno_arriscado": -13
+          }
+        },
+        "conservative_vs_take": {
+          "wins": 968,
+          "only_policy": 15,
+          "only_baseline": 37,
+          "delta_pp": -1.074,
+          "ci95_pp": [
+            -1.761,
+            -0.387
+          ],
+          "expected_delta_pp": -1.071,
+          "rerolls": 700,
+          "returns": 263,
+          "delta_wins_by_family": {
+            "sinergia": 4,
+            "recarga": -7,
+            "troca_ativa": -14,
+            "retorno_arriscado": -5
+          }
+        },
+        "conservative_vs_frozen": {
+          "wins": 968,
+          "only_policy": 102,
+          "only_baseline": 4,
+          "delta_pp": 4.785,
+          "ci95_pp": [
+            3.83,
+            5.741
+          ],
+          "expected_delta_pp": 4.621,
+          "rerolls": 700,
+          "returns": 263,
+          "delta_wins_by_family": {
+            "sinergia": 30,
+            "recarga": 13,
+            "troca_ativa": 47,
+            "retorno_arriscado": 8
+          }
+        }
+      }
+    ]
+  }
+}
