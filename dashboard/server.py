@@ -352,7 +352,8 @@ def capture_data(root, now):
             continue
         batch_rows = []
         batch = directory.name
-        scope = "diagnostic" if any(word in batch for word in ("baus-controlados", "placa", "correcao-exploracao")) else "run"
+        diagnostic_batches = ("baus-controlados", "placa", "correcao-exploracao", "detour-ab")
+        scope = "diagnostic" if any(word in batch for word in diagnostic_batches) else "run"
         for path in sorted(directory.glob("*.log")):
             try:
                 attempts, invalid = parse_log(path, root)

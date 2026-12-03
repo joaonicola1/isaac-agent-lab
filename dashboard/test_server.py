@@ -26,6 +26,15 @@ class CaptureTests(unittest.TestCase):
     def write(self, name, contents):
         (self.batch / name).write_text(contents, encoding="utf-8")
 
+    def test_detour_cases_do_not_count_as_natural_runs(self):
+        self.batch = self.root / "2026-12-03-detour-ab"
+        self.batch.mkdir()
+        self.write("A.log", event("RUN", "start", run_id="A", combat_policy="v3")
+                   + event("RUN", "end", outcome="completed", tick=100))
+        rows, _ = capture_data(self.root, self.now)
+        self.assertEqual(rows[0]["scope"], "diagnostic")
+        self.assertEqual(metrics(rows), ([], []))
+
     def test_attempts_distinct_and_truncated_line_ignored(self):
         start = event("RUN", "start", run_id="A", seed="ABCD", stage=1, combat_policy="v1")
         audit = event("AUDIT", "start", seed="ABCD", seq=1)
