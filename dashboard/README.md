@@ -6,9 +6,19 @@ Na raiz do repositório, execute com Python 3.10 ou superior:
 python -m dashboard.server
 ```
 
-Abra [Painel de partidas](http://127.0.0.1:8732/). A opção `--port` troca a porta. O servidor escuta apenas em IPv4 loopback, expõe resumos e serve três arquivos estáticos. Ele lê capturas locais e não envia comandos ao jogo. O navegador verifica os dados a cada três segundos.
+Abra [Painel de partidas](http://127.0.0.1:8732/). A opção `--port` troca a porta. Por padrão, o servidor escuta apenas em IPv4 loopback, expõe resumos e serve três arquivos estáticos. Ele lê capturas locais e não envia comandos ao jogo. O navegador verifica os dados a cada três segundos.
 
 Selecione a seed de uma tentativa para abrir a timeline auditada. Ela agrupa salas, limpezas e chefes por andar e lista aquisições e revisitas na ordem do log. Quando a captura não inclui o nome do chefe, aparece o identificador da sala. Se o auditor registrar ofertas de loja, o painel mostra preço e sala. O JSON exportado inclui a lista auditada completa, os eventos de chefe e a origem dos tempos.
+
+## Acesso na rede local
+
+Para abrir o painel no celular na mesma rede, indique o IPv4 privado da interface Ethernet ou Wi-Fi do PC e o CIDR que limita os clientes a essa rede. Exemplo:
+
+```powershell
+python -m dashboard.server --bind 192.168.1.3 --lan-subnet 192.168.1.0/24
+```
+
+No celular conectado à mesma rede, abra `http://192.168.1.3:8732/`. O endereço e o CIDR devem corresponder à interface do PC. HTTP na LAN compartilha capturas e gravações com todos os dispositivos permitidos nessa sub-rede. Se a página estiver inacessível, confira se o firewall aceita conexões TCP de entrada nessa porta para a sub-rede e se o roteador permite comunicação entre o Wi-Fi e a rede Ethernet.
 
 ## Desenvolvimento da interface
 

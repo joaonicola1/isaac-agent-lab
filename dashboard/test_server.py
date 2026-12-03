@@ -7,7 +7,7 @@ import threading
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from dashboard.server import capture_data, current_frame, metrics, serve
+from dashboard.server import bind_address, capture_data, current_frame, metrics, serve
 
 
 def event(channel, kind, **fields):
@@ -184,6 +184,17 @@ class CaptureTests(unittest.TestCase):
         status, headers, body = request("/api/frame")
         self.assertEqual((status, headers["X-Isaac-Stream"], body), (200, "lote/A", first))
 
+    def test_only_loopback_and_rfc1918_bind_addresses(self):
+        for address in ("127.0.0.1", "192.168.1.3", "10.42.0.1", "172.30.96.1"):
+            self.assertEqual(bind_address(address), address)
+        for address in ("0.0.0.0", "203.0.113.23", "169.254.92.145", "8.8.8.8", "::", "localhost"):
+            with self.subTest(address=address), self.assertRaises(ValueError):
+                bind_address(address)
+        with self.assertRaises(ValueError):
+            serve(0, self.root, bind="192.168.1.3", lan_subnet="192.168.2.0/24")
+        with self.assertRaisesRegex(ValueError, "--lan-subnet"):
+            serve(0, self.root, bind="192.168.1.3")
+
     def test_http_loopback_paths_and_text_rendering(self):
         self.write("A.log", event("RUN", "start", run_id="A", seed="<img src=x onerror=alert(1)>", combat_policy="v1"))
         (self.batch / "A.mp4").write_bytes(b"\x00\x00\x00\x14ftypisom12345678")
@@ -223,6 +234,9 @@ class CaptureTests(unittest.TestCase):
         self.assertNotIn("dangerouslySetInnerHTML", source)
         self.assertNotIn("insertAdjacentHTML", source)
         self.assertEqual(request("/api/runs", headers={"Host": f"example.net:{port}"})[0], 403)
+        self.assertEqual(request("/api/runs", headers={"Origin": f"http://127.0.0.1:{port}"})[0], 200)
+        self.assertEqual(request("/api/runs", headers={"Origin": "http://example.net"})[0], 403)
+        self.assertEqual(request("/api/runs")[1]["Cross-Origin-Resource-Policy"], "same-origin")
         for forbidden in ("/../README.md", "/%2e%2e/probe_steam.py", "/api/runs?path=README.md", "/server.py"):
             self.assertEqual(request(forbidden)[0], 404)
         self.assertNotEqual(request("/api/runs", method="POST")[0], 200)

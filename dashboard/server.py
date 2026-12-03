@@ -4,6 +4,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from ipaddress import IPv4Address, IPv4Network
 import json
 from pathlib import Path
 import re
@@ -448,10 +449,24 @@ def replay_file(root, batch, identifier):
     return None
 
 
+PRIVATE_NETWORKS = tuple(IPv4Network(cidr) for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
+LOOPBACK = "127.0.0.1"
+
+
+def bind_address(value):
+    address = IPv4Address(value)
+    if str(address) != LOOPBACK and not any(address in network for network in PRIVATE_NETWORKS):
+        raise ValueError("use 127.0.0.1 ou o IPv4 privado da interface local")
+    return str(address)
+
+
 class Handler(BaseHTTPRequestHandler):
     def dispatch(self, head=False):
-        port = self.server.server_address[1]
-        if self.headers.get("Host") not in {f"127.0.0.1:{port}", f"localhost:{port}"}:
+        hosts = self.headers.get_all("Host", [])
+        origins = self.headers.get_all("Origin", [])
+        if (len(hosts) != 1 or hosts[0] not in self.server.allowed_hosts
+                or (origins and origins != [f"http://{hosts[0]}"])
+                or (self.server.client_network and IPv4Address(self.client_address[0]) not in self.server.client_network)):
             self.send_error(HTTPStatus.FORBIDDEN)
             return
         try:
@@ -535,6 +550,7 @@ class Handler(BaseHTTPRequestHandler):
         if content_range is not None:
             self.send_header("Content-Range", content_range)
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
         self.end_headers()
         if not head:
@@ -550,8 +566,22 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def serve(port, captures=CAPTURES):
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+def serve(port, captures=CAPTURES, *, bind=LOOPBACK, lan_subnet=None):
+    bind = bind_address(bind)
+    network = IPv4Network(lan_subnet) if lan_subnet else None
+    if bind != LOOPBACK and network is None:
+        raise ValueError("--lan-subnet é necessário para limitar o acesso na rede local")
+    if network and (IPv4Address(bind) not in network
+                    or not any(network.subnet_of(private) for private in PRIVATE_NETWORKS)):
+        raise ValueError("--lan-subnet deve incluir o endereço de bind e ser uma sub-rede privada")
+    server = ThreadingHTTPServer((bind, port), Handler)
+    chosen_port = server.server_address[1]
+    server.allowed_hosts = {f"{bind}:{chosen_port}"}
+    if bind == LOOPBACK:
+        server.allowed_hosts.add(f"localhost:{chosen_port}")
+    if chosen_port == 80:
+        server.allowed_hosts.update(host.split(":")[0] for host in tuple(server.allowed_hosts))
+    server.client_network = network
     server.captures = captures.absolute()
     return server
 
@@ -559,7 +589,13 @@ def serve(port, captures=CAPTURES):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8732)
+    parser.add_argument("--bind", default=LOOPBACK, help="IPv4 de loopback ou da interface LAN privada")
+    parser.add_argument("--lan-subnet", help="CIDR privado autorizado para clientes, como 192.168.1.0/24")
     args = parser.parse_args()
-    with serve(args.port) as server:
-        print(f"http://127.0.0.1:{server.server_address[1]}/", flush=True)
+    try:
+        server = serve(args.port, bind=args.bind, lan_subnet=args.lan_subnet)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+    with server:
+        print(f"http://{server.server_address[0]}:{server.server_address[1]}/", flush=True)
         server.serve_forever()
