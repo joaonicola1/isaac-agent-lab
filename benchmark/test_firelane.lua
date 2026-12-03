@@ -161,3 +161,35 @@ intent=compare()
 assert(original[1]=="right" and intent[1]==original[1] and not intent[10],
     "keep the original search frontier when no useful lane lies within the local comparison budget")
 print("OK: selective detour, reachable long detour, enclosure, unchanged v1, dodge priority")
+
+-- The collision strings and relative spawn positions come from the archived near and sealed cases.
+-- V2 and V3 see the same state. The mock ray tests grid cells rather than native sprite hitboxes.
+local function archivedLayout(cells, startY)
+    room.width,room.height,room.rocks=15,9,{}
+    for i=0,#cells-1 do if cells:sub(i+1,i+1)~="0" then room.rocks[i]="rock" end end
+    room.rocks[37]="poop"
+    player.Position,player.Velocity=Vector(260,startY),Vector(0,0)
+    player.TearRange,player.ShotSpeed,player.MaxFireDelay,player.FireDelay=260,1,10,0
+    target.Position,target.Size=Vector(340,100),12
+end
+archivedLayout("444444444444444430000000000334430000030000034400000000000004400003000300004400000303000004430000030000034433000000000034444444444444444",140)
+room.FirstHitPoop=false
+local old=compare()[10]
+room.FirstHitPoop=true
+local priced=compare()[10]
+assert(old.choice=="detour" and priced.cost_target=="first_enemy_hit")
+assert(priced.direct_flight>0 and priced.break_flight>0 and priced.break_wait==33)
+print("Archived near mock: "..priced.choice..", first enemy hit direct="..priced.direct_ticks..
+      " break="..priced.break_ticks.." (walk="..priced.direct_walk..", turns="..priced.direct_turns..
+      ", settle="..priced.direct_settle..", flight="..priced.direct_flight..")")
+archivedLayout("444444444444444430000033300334430000030300034400000333300004400003000300004400000303000004430000030000034433000000000034444444444444444",100)
+priced=compare()[10]
+assert(priced.choice=="break" and not priced.direct_ticks and priced.break_walk==0)
+assert(priced.break_ticks==priced.break_wait+priced.break_flight)
+player.FireDelay=7
+assert(compare()[10].break_ticks==priced.break_ticks+7,"stationary shooter waits for its current cooldown")
+player.FireDelay,player.ShotSpeed=0,0.5
+assert(compare()[10].break_flight>priced.break_flight,"slower tears take longer to reach the enemy")
+player.ShotSpeed=1
+local approaching={Position=player.Position+Vector(30,0),Velocity=Vector(-6,0)}
+assert(compare({approaching})[3]=="dodge","the new cost cannot preempt a projectile dodge")

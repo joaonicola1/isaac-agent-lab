@@ -40,14 +40,14 @@ end
 
 local function lane(room, point, enemies, reach, considerPoop)
     local aim, distance, nearest = nil, math.huge, math.huge
-    local blockedAim, blockedCell, blockedDistance = nil, nil, math.huge
+    local blockedAim, blockedCell, blockedTarget, blockedDistance = nil, nil, nil, math.huge
     for _, enemy in ipairs(enemies) do
         nearest = math.min(nearest, (enemy.Position - point):Length())
         local shot, along, blocked, cell = clearShot(room, point, enemy, reach, considerPoop)
         if shot and along < distance then aim, distance = shot, along end
-        if blocked and along < blockedDistance then blockedAim, blockedCell, blockedDistance = blocked, cell, along end
+        if blocked and along < blockedDistance then blockedAim, blockedCell, blockedTarget, blockedDistance = blocked, cell, enemy, along end
     end
-    return aim, nearest, blockedAim, blockedCell
+    return aim, nearest, blockedAim, blockedCell, blockedTarget
 end
 
 -- A candidate waypoint is useful only if it opens a firing line at a safe distance.
@@ -60,14 +60,45 @@ local function firingSpot(room, spot, target, enemies, reach)
     return shot or blocked, cell
 end
 
-local function route(room, player, enemies, reach, compare, currentCell)
+-- First eligible enemy hit, from the present tick. The drift term estimates
+-- one lost opportunity when crossing a narrow line with sideways momentum.
+local function firstHit(room, player, target, spot, cell, travel, turns, approachHorizontal, speed)
+    local dx, dy = target.Position.X - spot.X, target.Position.Y - spot.Y
+    local horizontal = math.abs(dx) >= math.abs(dy)
+    local along = horizontal and math.abs(dx) or math.abs(dy)
+    local across = horizontal and math.abs(dy) or math.abs(dx)
+    local tearSpeed = math.max(1, 10 * (player.ShotSpeed or 1))
+    local flight = math.max(1, math.ceil((along - target.Size) / tearSpeed))
+    local interval = math.max(1, math.ceil((player.MaxFireDelay or 10) + 1))
+    local aimFlight, width, obstacleWait = flight, math.min(12, target.Size) - across, 0
+    if cell then
+        local center = room:GetGridPosition(cell)
+        local toCenter = horizontal and math.abs(center.X-spot.X) or math.abs(center.Y-spot.Y)
+        local offCenter = horizontal and math.abs(center.Y-spot.Y) or math.abs(center.X-spot.X)
+        aimFlight = math.max(1, math.ceil((toCenter - 20) / tearSpeed))
+        width = 20 - offCenter
+        obstacleWait = math.max(3 * interval, 2 * interval + aimFlight)
+    end
+    local lateral = horizontal and math.abs(player.Velocity.Y) or math.abs(player.Velocity.X)
+    if approachHorizontal ~= nil then lateral = approachHorizontal ~= horizontal and speed or 0 end
+    local settle = 0.5 * lateral * aimFlight > math.max(0, width) and interval + 4 or 0
+    local ready = math.max(travel + 4*turns + settle, math.ceil(math.max(0, player.FireDelay or 0)))
+    return {cost=ready + obstacleWait + flight, travel=travel, flight=flight, turns=turns,
+            settle=settle, obstacle_wait=obstacleWait}
+end
+
+local function route(room, player, enemies, reach, compare, currentCell, currentTarget)
     local pos = player.Position
     local start = room:GetGridIndex(pos)
     local width, size = room:GetGridWidth(), room:GetGridSize()
-    local queue, seen, head = {{index=start, depth=0}}, {[start]=true}, 1
-    local bestOpen, bestBreak
-    if currentCell then bestBreak = {travel=0, cell=currentCell} end
+    local queue, seen, head = {{index=start, depth=0, turns=0}}, {[start]=true}, 1
+    local bestOpen, bestBreak, firstOpen
     local moveSpeed = math.max(1, 5 * (player.MoveSpeed or 1))
+    if currentCell then
+        bestBreak = room.FirstHitPoop and firstHit(room, player, currentTarget, pos, currentCell, 0, 0, nil, moveSpeed)
+            or {cost=0, travel=0}
+        bestBreak.cell = currentCell
+    end
     local origin = room:GetGridPosition(start)
     while head <= #queue do
         if compare and head > 48 then
@@ -77,7 +108,7 @@ local function route(room, player, enemies, reach, compare, currentCell)
             compare = false
         end
         local node = queue[head]
-        if bestOpen and node.depth > 0 and node.depth * 40 / moveSpeed >= bestOpen.travel then break end
+        if bestOpen and node.depth > 0 and node.depth * 40 / moveSpeed >= bestOpen.cost then break end
         head = head + 1
         local center = room:GetGridPosition(node.index)
         for _, enemy in ipairs(enemies) do
@@ -99,19 +130,31 @@ local function route(room, player, enemies, reach, compare, currentCell)
                         end
                         local delta = waypoint - pos
                         local direction = axis(delta.X, delta.Y)
-                        if not compare or (not cell and not bestBreak) then return direction end
+                        if not compare or (not cell and not bestBreak and not room.FirstHitPoop) then return direction end
                         local distance = math.abs(delta.X) + math.abs(delta.Y)
                         if node.first then
                             distance = math.abs(origin.X-pos.X) + math.abs(origin.Y-pos.Y)
                                 + node.depth*40 + math.abs(spot.X-center.X) + math.abs(spot.Y-center.Y)
                         end
                         local travel = math.ceil(distance / moveSpeed)
-                        if cell then
-                            if not bestBreak or travel < bestBreak.travel then
-                                bestBreak = {travel=travel, walk=direction, cell=cell}
+                        local scored = {travel=travel, cost=travel}
+                        if room.FirstHitPoop then
+                            local last, turns = node.horizontal, node.turns
+                            local from = node.first and center or pos
+                            local sx, sy = spot.X-from.X, spot.Y-from.Y
+                            if math.max(math.abs(sx), math.abs(sy)) > 2 then
+                                local horiz = math.abs(sx) >= math.abs(sy)
+                                if last ~= nil and last ~= horiz then turns = turns + 1 end
+                                last = horiz
                             end
-                        elseif not bestOpen or travel < bestOpen.travel then
-                            bestOpen = {travel=travel, walk=direction}
+                            scored = firstHit(room, player, enemy, spot, cell, travel, turns, last, moveSpeed)
+                        end
+                        scored.walk, scored.cell = direction, cell
+                        if not cell and not firstOpen then firstOpen = scored end
+                        if cell then
+                            if not bestBreak or scored.cost < bestBreak.cost then bestBreak = scored end
+                        elseif not bestOpen or scored.cost < bestOpen.cost then
+                            bestOpen = scored
                         end
                     end
                 end
@@ -124,18 +167,30 @@ local function route(room, player, enemies, reach, compare, currentCell)
                 local nextCenter = room:GetGridPosition(index)
                 if walkable(room, nextCenter) and room:CheckLine(center, nextCenter, 0, 0, false, false) then
                     seen[index] = true
-                    queue[#queue + 1] = {index=index, first=node.first or nextCenter, depth=node.depth+1}
+                    local horizontal = step[1] ~= 0
+                    local turn = node.horizontal ~= nil and node.horizontal ~= horizontal
+                    queue[#queue + 1] = {index=index, first=node.first or nextCenter, depth=node.depth+1,
+                                         horizontal=horizontal, turns=node.turns+(turn and 1 or 0)}
                 end
             end
         end
     end
-    if not bestBreak then return bestOpen and bestOpen.walk end
+    if not bestBreak then return firstOpen and firstOpen.walk end
     -- Three normal tear intervals, plus a six-tick margin for arrival and misses.
     local breakTicks = bestBreak.travel + math.ceil(3 * math.max(1, (player.MaxFireDelay or 10) + 1)) + 6
-    local detour = bestOpen and bestOpen.travel <= breakTicks
-    local details = {cell=bestBreak.cell, break_ticks=breakTicks, direct_ticks=bestOpen and bestOpen.travel,
+    if room.FirstHitPoop then breakTicks = bestBreak.cost end
+    local detour = bestOpen and bestOpen.cost <= breakTicks
+    local details = {cell=bestBreak.cell, break_ticks=breakTicks, direct_ticks=bestOpen and bestOpen.cost,
         choice=detour and "detour" or "break",
         reason=detour and "short_detour" or (bestOpen and "costly_detour" or "no_lane_in_budget")}
+    if room.FirstHitPoop then
+        details.cost_target = "first_enemy_hit"
+        details.break_walk, details.break_flight, details.break_wait = bestBreak.travel, bestBreak.flight, bestBreak.obstacle_wait
+        if bestOpen then
+            details.direct_walk, details.direct_turns = bestOpen.travel, bestOpen.turns
+            details.direct_settle, details.direct_flight = bestOpen.settle, bestOpen.flight
+        end
+    end
     if detour then return bestOpen.walk, details end
     return bestBreak.walk, details
 end
@@ -178,7 +233,7 @@ end
 
 function policy.decide(room, player, enemies, projectiles, threatGate, shortSearch)
     local reach = math.max(32, player.TearRange - 12)
-    local shot, nearest, blocked, blockedCell = lane(room, player.Position, enemies, reach, room.PlainPoopAt)
+    local shot, nearest, blocked, blockedCell, blockedTarget = lane(room, player.Position, enemies, reach, room.PlainPoopAt)
     local evade, rejected, queries = dodge(room, player, projectiles, threatGate)
     local walk, mode = evade, "dodge"
     local decision
@@ -186,7 +241,7 @@ function policy.decide(room, player, enemies, projectiles, threatGate, shortSear
         if shot and nearest >= 64 then
             mode = "aligned"
         elseif not shot and #enemies > 0 and room.ComparePoop then
-            walk, decision = route(room, player, enemies, reach, true, nearest >= 64 and blockedCell or nil)
+            walk, decision = route(room, player, enemies, reach, true, nearest >= 64 and blockedCell or nil, blockedTarget)
             if decision and decision.choice == "break" and decision.cell == blockedCell and not walk then
                 mode = "clear_poop"
             else

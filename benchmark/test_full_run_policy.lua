@@ -230,7 +230,7 @@ print("OK: packaged V3, leftward first-impact boundary, normal tear input and vi
 testRunSettings={policy="driver",selective_poop=true}
 initialLoad=true
 dofile("benchmark/run_mod/main.lua")
-for _,revision in ipairs({"off","visible-plain-poop-v1","visible-selective-poop-v2"}) do
+for _,revision in ipairs({"off","visible-plain-poop-v1","visible-selective-poop-v2","visible-first-hit-poop-v3"}) do
     IsaacAgentPair={seed=-7,run_id="obstacle-arm",policy="v3",finish=finish,obstacle_revision=revision}
     events={}
     start(false)
