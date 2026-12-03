@@ -2,6 +2,8 @@ local mod = RegisterMod("Isaac Agent Natural Run",1)
 local game,json = Game(),require("json")
 local fight,nav=include("run_firelane"),include("run_nav")
 local setting=include("run_settings")
+local breakPoop=type(setting)=="table" and setting.break_poop==true
+if type(setting)=="table" then setting=setting.policy end
 local search=setting~="original" and include("run_short_search") or nil
 local breach=setting=="driver" and include("run_breach") or nil
 local breachId="visible-plate-breach-v4"
@@ -29,6 +31,7 @@ local function log(event,data)
     data.v,data.event,data.tick="run-v1",event,state.tick
     data.combat_policy,data.run_id=state.policyId,state.runId
     data.navigation_revision=state.navRevision
+    if breakPoop then data.obstacle_policy="visible-plain-poop-v1" end
     data.stage,data.stage_type,data.room_id=level:GetStage(),level:GetStageType(),level:GetCurrentRoomIndex()
     Isaac.DebugString("ISAAC_RUN "..json.encode(data))
 end
@@ -78,7 +81,18 @@ local function observedRoom(room)
         GetGridIndex=function(_,p) return room:GetGridIndex(p) end,
         GetGridCollisionAtPos=function(_,p) return room:GetGridCollisionAtPos(p) end,
         IsPositionInRoom=function(_,p,m) return onScreen(p) and room:IsPositionInRoom(p,m) end,
-        CheckLine=function(_,a,b,...) return onScreen(a) and onScreen(b) and room:CheckLine(a,b,...) end,
+        CheckLine=function(_,a,b,...)
+            if onScreen(a) and onScreen(b) then return room:CheckLine(a,b,...) end
+            return false
+        end,
+        PlainPoopAt=breakPoop and function(_,point)
+            if not onScreen(point) then return end
+            local index=room:GetGridIndex(point)
+            if not onScreen(room:GetGridPosition(index)) then return end
+            local grid=room:GetGridEntity(index)
+            if grid and grid:GetType()==GridEntityType.GRID_POOP and grid:GetVariant()==0
+                and grid.CollisionClass~=GridCollisionClass.COLLISION_NONE and grid:GetSprite().Color.A>0 then return index end
+        end or nil,
     }
 end
 
@@ -115,6 +129,7 @@ local function enter()
         end
     end
     state.id,state.pending,state.focus,state.hpSeen=id,nil,nil,{}
+    state.poopTarget=nil
     state.skipped,state.covered,state.pedestals={},info.covered,{}
     state.navReason,state.exploreGoal,state.surveyCell=nil,nil,nil
     state.plateAttempts={}
@@ -529,9 +544,11 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
     end
     local plates
     if (not room:IsClear() and #targets>0) or #projectiles>0 then
-        local rejected,queries,changed,aimChanged,contactChanged
-        walk,shot,state.mode,rejected,queries,changed,aimChanged,contactChanged=
+        local rejected,queries,changed,aimChanged,contactChanged,poopCell
+        walk,shot,state.mode,rejected,queries,changed,aimChanged,contactChanged,poopCell=
             fight.decide(observed,p,targets,projectiles,nil,state.choose)
+        if poopCell and poopCell~=state.poopTarget then log("poop_aim",{cell=poopCell,direction=shot}) end
+        state.poopTarget=poopCell
         if contactChanged then state.contactOverrides=state.contactOverrides+1 end
         if not walk and not shot and #projectiles==0 and state.mode~="dodge" then explore(observed,p) end
     elseif ctx and ctx.session.task and ctx.session.task.phase=="retreat" and handleBreach(ctx) then

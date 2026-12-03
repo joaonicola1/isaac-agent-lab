@@ -16,7 +16,7 @@ function RegisterMod() return {AddCallback=function(_,id,callback) hooks[id]=cal
 local initialLoad=true
 function include(name)
     if name=="run_breach" and not initialLoad then return {} end
-    if name=="run_settings" then return "driver" end
+    if name=="run_settings" then return _G.testRunSettings or "driver" end
     if name=="run_firelane" then return dofile("benchmark/room_mod/firelane.lua") end
     if name=="run_short_search" then return dofile("benchmark/room_mod/short_search.lua") end
     return dofile("benchmark/run_mod/"..name..".lua")
@@ -189,3 +189,36 @@ assert(events[#events].module=="run_breach" and not events[#events].ready)
 start(false)
 assert(events[#events].reason=="arm_rejected" and not IsaacAgentPair.stop)
 print("OK: resolve breach at load, reject invalid native module before arming")
+
+-- Packaged V3: the native line check returns the boundary x=140. Shooting left,
+-- the impacted cell is just below x=140, whereas the point on that edge is in the next cell.
+testRunSettings={policy="v3",break_poop=true}
+ButtonAction.ACTION_SHOOTLEFT=4
+GridEntityType.GRID_POOP=14
+player.Position,enemy.Position,enemy.Velocity=Vector(200,120),Vector(40,120),Vector(0,0)
+local variant,alpha=0,1
+local pile={CollisionClass=3,GetType=function() return GridEntityType.GRID_POOP end,
+    GetVariant=function() return variant end,GetSprite=function() return {Color={A=alpha}} end}
+local pileCell=room:GetGridIndex(Vector(120,120))
+function room:GetGridEntity(i) if i==pileCell then return pile end end
+function room:GetGridCollisionAtPos(p) return self:GetGridIndex(p)==pileCell and 3 or 0 end
+function room:CheckLine(a,b,kind)
+    if kind==3 and a.X>=140 and b.X<=140 and math.abs(a.Y-120)<20 then return false,Vector(140,a.Y) end
+    return true,b
+end
+room.GetDoor=function() return nil end
+room.IsClear=function() return false end
+Isaac.GetRoomEntities=function() return {enemy} end
+dofile("benchmark/run_mod/main.lua")
+start(false)
+hooks[3]()
+local collider={ToPlayer=function() return player end}
+local function leftShot() return hooks[8](nil,collider,InputHook.GET_ACTION_VALUE,ButtonAction.ACTION_SHOOTLEFT) end
+assert(leftShot()==1 and events[#events].event=="poop_aim" and events[#events].cell==pileCell)
+variant=1
+hooks[3]()
+assert(leftShot()==0,"ignore special poop")
+variant,alpha=0,0
+hooks[3]()
+assert(leftShot()==0,"ignore invisible poop")
+print("OK: packaged V3, leftward first-impact boundary, normal tear input and visible ordinary poop only")
