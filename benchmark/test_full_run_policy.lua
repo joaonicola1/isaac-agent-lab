@@ -226,3 +226,15 @@ alpha,impactX=1,150
 hooks[3]()
 assert(leftShot()==1,"look into the next cell when impact is reported in the empty cell in front")
 print("OK: packaged V3, leftward first-impact boundary, normal tear input and visible ordinary poop only")
+
+testRunSettings={policy="driver",selective_poop=true}
+initialLoad=true
+dofile("benchmark/run_mod/main.lua")
+for _,revision in ipairs({"off","visible-plain-poop-v1","visible-selective-poop-v2"}) do
+    IsaacAgentPair={seed=-7,run_id="obstacle-arm",policy="v3",finish=finish,obstacle_revision=revision}
+    events={}
+    start(false)
+    assert(events[1].event=="start" and (events[1].obstacle_policy or "off")==revision)
+    IsaacAgentPair.stop()
+end
+print("OK: driver selects each obstacle arm at run start")

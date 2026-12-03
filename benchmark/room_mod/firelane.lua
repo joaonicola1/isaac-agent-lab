@@ -52,41 +52,68 @@ end
 
 -- A candidate waypoint is useful only if it opens a firing line at a safe distance.
 local function firingSpot(room, spot, target, enemies, reach)
-    local shot, _, blocked = clearShot(room, spot, target, reach, room.PlainPoopAt)
+    local shot, _, blocked, cell = clearShot(room, spot, target, reach, room.PlainPoopAt)
     if not shot and not blocked then return false end
     for _, enemy in ipairs(enemies) do
         if (enemy.Position - spot):LengthSquared() < 64 * 64 then return false end
     end
-    return true
+    return shot or blocked, cell
 end
 
-local function route(room, player, enemies, reach)
+local function route(room, player, enemies, reach, compare, currentCell)
     local pos = player.Position
     local start = room:GetGridIndex(pos)
     local width, size = room:GetGridWidth(), room:GetGridSize()
-    local queue, seen, head = {{index=start}}, {[start]=true}, 1
+    local queue, seen, head = {{index=start, depth=0}}, {[start]=true}, 1
+    local bestOpen, bestBreak
+    if currentCell then bestBreak = {travel=0, cell=currentCell} end
+    local moveSpeed = math.max(1, 5 * (player.MoveSpeed or 1))
+    local origin = room:GetGridPosition(start)
     while head <= #queue do
+        if compare and head > 48 then
+            if bestBreak or bestOpen then break end
+            -- No obstacle decision in the local window. Continue the existing BFS
+            -- from its current frontier until the original policy finds its first lane.
+            compare = false
+        end
         local node = queue[head]
+        if bestOpen and node.depth > 0 and node.depth * 40 / moveSpeed >= bestOpen.travel then break end
         head = head + 1
         local center = room:GetGridPosition(node.index)
         for _, enemy in ipairs(enemies) do
             -- The final few units may be off the cell centre for a moving enemy.
             local spots = {center, Vector(center.X, enemy.Position.Y), Vector(enemy.Position.X, center.Y)}
             for _, spot in ipairs(spots) do
-                if room:GetGridIndex(spot) == node.index and walkable(room, spot)
-                    and firingSpot(room, spot, enemy, enemies, reach) then
-                    local waypoint = node.first or spot
-                    if node.first then
-                        -- Centre on the corridor before turning around a corner.
-                        local home = room:GetGridPosition(start)
-                        if waypoint.X ~= home.X and math.abs(pos.Y - home.Y) > 6 then
-                            waypoint = Vector(pos.X, home.Y)
-                        elseif waypoint.Y ~= home.Y and math.abs(pos.X - home.X) > 6 then
-                            waypoint = Vector(home.X, pos.Y)
+                if room:GetGridIndex(spot) == node.index and walkable(room, spot) then
+                    local aim, cell = firingSpot(room, spot, enemy, enemies, reach)
+                    if aim then
+                        local waypoint = node.first or spot
+                        if node.first then
+                            -- Centre on the corridor before turning around a corner.
+                            local home = room:GetGridPosition(start)
+                            if waypoint.X ~= home.X and math.abs(pos.Y - home.Y) > 6 then
+                                waypoint = Vector(pos.X, home.Y)
+                            elseif waypoint.Y ~= home.Y and math.abs(pos.X - home.X) > 6 then
+                                waypoint = Vector(home.X, pos.Y)
+                            end
+                        end
+                        local delta = waypoint - pos
+                        local direction = axis(delta.X, delta.Y)
+                        if not compare or (not cell and not bestBreak) then return direction end
+                        local distance = math.abs(delta.X) + math.abs(delta.Y)
+                        if node.first then
+                            distance = math.abs(origin.X-pos.X) + math.abs(origin.Y-pos.Y)
+                                + node.depth*40 + math.abs(spot.X-center.X) + math.abs(spot.Y-center.Y)
+                        end
+                        local travel = math.ceil(distance / moveSpeed)
+                        if cell then
+                            if not bestBreak or travel < bestBreak.travel then
+                                bestBreak = {travel=travel, walk=direction, cell=cell}
+                            end
+                        elseif not bestOpen or travel < bestOpen.travel then
+                            bestOpen = {travel=travel, walk=direction}
                         end
                     end
-                    local delta = waypoint - pos
-                    return axis(delta.X, delta.Y)
                 end
             end
         end
@@ -97,11 +124,20 @@ local function route(room, player, enemies, reach)
                 local nextCenter = room:GetGridPosition(index)
                 if walkable(room, nextCenter) and room:CheckLine(center, nextCenter, 0, 0, false, false) then
                     seen[index] = true
-                    queue[#queue + 1] = {index=index, first=node.first or nextCenter}
+                    queue[#queue + 1] = {index=index, first=node.first or nextCenter, depth=node.depth+1}
                 end
             end
         end
     end
+    if not bestBreak then return bestOpen and bestOpen.walk end
+    -- Three normal tear intervals, plus a six-tick margin for arrival and misses.
+    local breakTicks = bestBreak.travel + math.ceil(3 * math.max(1, (player.MaxFireDelay or 10) + 1)) + 6
+    local detour = bestOpen and bestOpen.travel <= breakTicks
+    local details = {cell=bestBreak.cell, break_ticks=breakTicks, direct_ticks=bestOpen and bestOpen.travel,
+        choice=detour and "detour" or "break",
+        reason=detour and "short_detour" or (bestOpen and "costly_detour" or "no_lane_in_budget")}
+    if detour then return bestOpen.walk, details end
+    return bestBreak.walk, details
 end
 
 local function dodge(room, player, projectiles, threatGate)
@@ -145,9 +181,17 @@ function policy.decide(room, player, enemies, projectiles, threatGate, shortSear
     local shot, nearest, blocked, blockedCell = lane(room, player.Position, enemies, reach, room.PlainPoopAt)
     local evade, rejected, queries = dodge(room, player, projectiles, threatGate)
     local walk, mode = evade, "dodge"
+    local decision
     if not evade then
         if shot and nearest >= 64 then
             mode = "aligned"
+        elseif not shot and #enemies > 0 and room.ComparePoop then
+            walk, decision = route(room, player, enemies, reach, true, nearest >= 64 and blockedCell or nil)
+            if decision and decision.choice == "break" and decision.cell == blockedCell and not walk then
+                mode = "clear_poop"
+            else
+                mode = walk and "reposition" or "search"
+            end
         elseif not shot and blocked and nearest >= 64 then
             mode = "clear_poop"
         else
@@ -164,7 +208,10 @@ function policy.decide(room, player, enemies, projectiles, threatGate, shortSear
         if changed or contactChanged ~= nil then walk = candidate end
     end
     if mode == "clear_poop" then
-        return walk, blocked, mode, rejected, queries, changed, aimChanged, contactChanged, blockedCell
+        return walk, blocked, mode, rejected, queries, changed, aimChanged, contactChanged, blockedCell, decision
+    end
+    if decision and mode ~= "dodge" then
+        return walk, shot, mode, rejected, queries, changed, aimChanged, contactChanged, nil, decision
     end
     if contactChanged ~= nil then return walk, shot, mode, rejected, queries, changed, aimChanged, contactChanged end
     if shortSearch then return walk, shot, mode, rejected, queries, changed or false, aimChanged end

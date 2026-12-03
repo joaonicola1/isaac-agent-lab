@@ -3,6 +3,8 @@ local game,json = Game(),require("json")
 local fight,nav=include("run_firelane"),include("run_nav")
 local setting=include("run_settings")
 local breakPoop=type(setting)=="table" and setting.break_poop==true
+local selectivePoop=type(setting)=="table" and setting.selective_poop==true
+local plainRevision,selectiveRevision="visible-plain-poop-v1","visible-selective-poop-v2"
 if type(setting)=="table" then setting=setting.policy end
 local search=setting~="original" and include("run_short_search") or nil
 local breach=setting=="driver" and include("run_breach") or nil
@@ -31,7 +33,7 @@ local function log(event,data)
     data.v,data.event,data.tick="run-v1",event,state.tick
     data.combat_policy,data.run_id=state.policyId,state.runId
     data.navigation_revision=state.navRevision
-    if breakPoop then data.obstacle_policy="visible-plain-poop-v1" end
+    data.obstacle_policy=state.obstaclePolicy
     data.stage,data.stage_type,data.room_id=level:GetStage(),level:GetStageType(),level:GetCurrentRoomIndex()
     Isaac.DebugString("ISAAC_RUN "..json.encode(data))
 end
@@ -85,7 +87,8 @@ local function observedRoom(room)
             if onScreen(a) and onScreen(b) then return room:CheckLine(a,b,...) end
             return false
         end,
-        PlainPoopAt=breakPoop and function(_,point)
+        ComparePoop=state.obstaclePolicy==selectiveRevision,
+        PlainPoopAt=state.obstaclePolicy and function(_,point)
             if not onScreen(point) then return end
             local index=room:GetGridIndex(point)
             if not onScreen(room:GetGridPosition(index)) then return end
@@ -130,6 +133,7 @@ local function enter()
     end
     state.id,state.pending,state.focus,state.hpSeen=id,nil,nil,{}
     state.poopTarget=nil
+    state.poopChoice,state.choiceCell=nil,nil
     state.skipped,state.covered,state.pedestals={},info.covered,{}
     state.navReason,state.exploreGoal,state.surveyCell=nil,nil,nil
     state.plateAttempts={}
@@ -157,6 +161,13 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED,function(_,continued)
     end
     if search and (game:GetLevel():GetStage()~=LevelStage.STAGE1_1 or (selected~="v2" and selected~="v3")) then return end
     local revision=pair and pair.navigation_revision
+    local obstaclePolicy=selectivePoop and selectiveRevision or (breakPoop and plainRevision or nil)
+    if obstaclePolicy and pair and pair.obstacle_revision then
+        local requested=pair.obstacle_revision
+        if requested=="off" then obstaclePolicy=nil
+        elseif requested==plainRevision or requested==selectiveRevision then obstaclePolicy=requested
+        else return end
+    end
     local wantsBreach=revision==breachId or revision==brakeId or revision==exitRetryId
     if wantsBreach and not breachReady(revision) then
         Isaac.DebugString("ISAAC_RUN_MODULE "..json.encode({module="run_breach",ready=false,reason="arm_rejected",run_id=pair.run_id}))
@@ -167,7 +178,7 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED,function(_,continued)
     elseif selected=="v3" then policyId,choose=search.contactId,search.chooseWithContact end
     state={tick=0,progress=0,mode="start",nItems=p:GetCollectibleCount(),hp=health(p),
         hpLoss=0,contactOverrides=0,policyId=policyId,choose=choose,notify=pair and pair.finish,
-        runId=pair and pair.run_id,pair=pair,
+        runId=pair and pair.run_id,pair=pair,obstaclePolicy=obstaclePolicy,
         navRevision=pair and pair.navigation_revision=="visible-frontier-v2" and "visible-frontier-v2" or "visible-plate-retry-v3"}
     if wantsBreach then state.navRevision,state.usesBreach=revision,true end
     if pair then
@@ -544,9 +555,15 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
     end
     local plates
     if (not room:IsClear() and #targets>0) or #projectiles>0 then
-        local rejected,queries,changed,aimChanged,contactChanged,poopCell
-        walk,shot,state.mode,rejected,queries,changed,aimChanged,contactChanged,poopCell=
+        local rejected,queries,changed,aimChanged,contactChanged,poopCell,decision
+        walk,shot,state.mode,rejected,queries,changed,aimChanged,contactChanged,poopCell,decision=
             fight.decide(observed,p,targets,projectiles,nil,state.choose)
+        if decision then
+            if decision.choice~=state.poopChoice or decision.cell~=state.choiceCell then log("poop_decision",decision) end
+            state.poopChoice,state.choiceCell=decision.choice,decision.cell
+        else
+            state.poopChoice,state.choiceCell=nil,nil
+        end
         if poopCell and poopCell~=state.poopTarget then log("poop_aim",{cell=poopCell,direction=shot}) end
         state.poopTarget=poopCell
         if contactChanged then state.contactOverrides=state.contactOverrides+1 end

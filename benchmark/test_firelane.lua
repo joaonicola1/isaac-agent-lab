@@ -113,3 +113,51 @@ room.rocks[blockedCell] = nil
 walk,shot,mode = decide()
 assert(mode == "aligned" and shot == "right", "shoot the enemy after the obstacle breaks")
 print("OK: optional visible poop lane, repositioning, projectile and enemy priority, first impact, reopened shot")
+
+-- Compare equal combat movement/tear rules. Only the obstacle decision changes.
+room.rocks = {}
+player.Position, player.TearRange, player.MaxFireDelay, player.MoveSpeed = Vector(60,100), 300, 10, 1
+target.Position = Vector(140,100)
+local blocker = room:GetGridIndex(Vector(100,100))
+room.rocks[blocker] = "poop"
+local before = table.pack(policy.decide(room,player,{target},{},nil,search.chooseWithContact))
+assert(before[3] == "clear_poop" and before[2] == "right", "v1 still opens the direct lane")
+room.ComparePoop = true
+local function compare(projectiles)
+    return table.pack(policy.decide(room,player,{target},projectiles or {},nil,search.chooseWithContact))
+end
+local intent = compare()
+assert(intent[1] and not intent[2] and intent[10].reason == "short_detour")
+assert(intent[10].direct_ticks <= intent[10].break_ticks)
+-- Follow the replanned path to verify it does not oscillate as Isaac changes grid cells.
+local reached = false
+for _=1,100 do
+    intent = compare()
+    if intent[3] == "aligned" then reached = true; break end
+    assert(intent[1] and not intent[9], "continue the cheaper walk")
+    player.Position = player.Position + directions[intent[1]]*4
+end
+assert(reached, "arrive in a direct firing lane")
+player.Position=Vector(60,100)
+target.Position=Vector(260,100)
+room.rocks[room:GetGridIndex(Vector(100,60))]="rock"
+room.rocks[room:GetGridIndex(Vector(100,140))]="rock"
+intent=compare()
+assert(intent[2]=="right" and intent[10].reason=="costly_detour"
+    and intent[10].direct_ticks>intent[10].break_ticks, "choose three shots over a longer reachable detour")
+target.Position=Vector(180,100)
+room.rocks={}
+for _,v in pairs(directions) do room.rocks[room:GetGridIndex(target.Position+v*40)]="poop" end
+intent=compare()
+assert(intent[2]=="right" and intent[10].reason=="no_lane_in_budget" and not intent[10].direct_ticks)
+intent=compare({hostile})
+assert(intent[3]=="dodge" and intent[1] and not intent[2] and not intent[10], "preempt planning on imminent fire")
+room.width,room.height,room.rocks=27,9,{}
+player.Position,player.TearRange,target.Position=Vector(60,180),130,Vector(980,180)
+room.ComparePoop=false
+local original=compare()
+room.ComparePoop=true
+intent=compare()
+assert(original[1]=="right" and intent[1]==original[1] and not intent[10],
+    "keep the original search frontier when no useful lane lies within the local comparison budget")
+print("OK: selective detour, reachable long detour, enclosure, unchanged v1, dodge priority")
