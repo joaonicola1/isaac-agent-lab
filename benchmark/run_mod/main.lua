@@ -4,6 +4,8 @@ local fight,nav=include("run_firelane"),include("run_nav")
 local setting=include("run_settings")
 local breakPoop=type(setting)=="table" and setting.break_poop==true
 local selectivePoop=type(setting)=="table" and setting.selective_poop==true
+local firstHitPoop=type(setting)=="table" and setting.first_hit_poop==true
+local firstHitRevision="visible-first-hit-poop-v3"
 local plainRevision,selectiveRevision="visible-plain-poop-v1","visible-selective-poop-v2"
 if type(setting)=="table" then setting=setting.policy end
 local search=setting~="original" and include("run_short_search") or nil
@@ -87,7 +89,8 @@ local function observedRoom(room)
             if onScreen(a) and onScreen(b) then return room:CheckLine(a,b,...) end
             return false
         end,
-        ComparePoop=state.obstaclePolicy==selectiveRevision,
+        ComparePoop=state.obstaclePolicy==selectiveRevision or state.obstaclePolicy==firstHitRevision,
+        FirstHitPoop=state.obstaclePolicy==firstHitRevision,
         PlainPoopAt=state.obstaclePolicy and function(_,point)
             if not onScreen(point) then return end
             local index=room:GetGridIndex(point)
@@ -161,11 +164,11 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED,function(_,continued)
     end
     if search and (game:GetLevel():GetStage()~=LevelStage.STAGE1_1 or (selected~="v2" and selected~="v3")) then return end
     local revision=pair and pair.navigation_revision
-    local obstaclePolicy=selectivePoop and selectiveRevision or (breakPoop and plainRevision or nil)
+    local obstaclePolicy=firstHitPoop and firstHitRevision or selectivePoop and selectiveRevision or (breakPoop and plainRevision or nil)
     if obstaclePolicy and pair and pair.obstacle_revision then
         local requested=pair.obstacle_revision
         if requested=="off" then obstaclePolicy=nil
-        elseif requested==plainRevision or requested==selectiveRevision then obstaclePolicy=requested
+        elseif requested==plainRevision or requested==selectiveRevision or requested==firstHitRevision then obstaclePolicy=requested
         else return end
     end
     local wantsBreach=revision==breachId or revision==brakeId or revision==exitRetryId
