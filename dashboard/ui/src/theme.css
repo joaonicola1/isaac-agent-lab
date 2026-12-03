@@ -1,0 +1,58 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  *, ::before, ::after { border-color: var(--color-border); }
+}
+
+@theme inline {
+  --font-sans: "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: #19230f;
+  --color-secondary: #272f26;
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: #212923;
+  --color-muted-foreground: #a3b1a3;
+  --color-accent: #2a3529;
+  --color-accent-foreground: #f1f7ed;
+  --color-destructive: #ef8f85;
+  --color-border: #303a31;
+  --color-input: #39453b;
+  --color-ring: var(--primary);
+  --radius-sm: 5px;
+  --radius-md: 7px;
+  --radius-lg: 10px;
+  --radius-xl: 13px;
+}
+
+:root {
+  color-scheme: dark;
+  --background: #101411;
+  --foreground: #f0f4ea;
+  --card: #171d19;
+  --primary: #ccec86;
+}
+
+body { margin: 0; background: var(--background); color: var(--foreground); }
+body button:not(:disabled), body select { cursor: pointer; }
+:focus-visible { outline-color: #ccec86; }
+::selection { color: #172014; background: #ccec86; }
+#root:empty::before { content: "Carregando painel…"; display: block; padding: 2rem; color: #a3b1a3; }
+
+.scene {
+  background: radial-gradient(ellipse at 51% 40%, #222e23 0%, #101612 56%, #0b100d 100%);
+}
+.scene img, .scene video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.scene .frame-stopped { opacity: .33; }
+.scene-film { background: linear-gradient(0deg, #111813ed, #11181378); }
+.metric-line > div + div { border-inline-start: 1px solid var(--color-border); }
+.route-chip { min-width: 2.2rem; }
+
+[data-slot="native-select-wrapper"] { width: 100%; min-width: 0; }

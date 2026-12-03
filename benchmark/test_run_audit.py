@@ -10,6 +10,22 @@ def log(events):
 
 
 class AuditTest(unittest.TestCase):
+    def test_ordered_offers_bosses_and_floor_damage(self):
+        lines = log([dict(event="start", seed="TEST", continued=False), dict(event="room", room_type=2),
+                     dict(event="pedestal_offer", item_id=9, price=15),
+                     dict(event="active_state", item_id=105, slot=0, charge=6),
+                     dict(event="d6_pedestal_ready", item_id=9, price=15),
+                     dict(event="active_use", item_id=105, slot=0),
+                     dict(event="boss_seen", type=501), dict(event="boss_death", type=501)])
+        lines.append('ISAAC_RUN {"event":"damage","stage":1,"stage_type":0,"hp_before":6,"hp_after":4}')
+        result = summarize(lines)
+        self.assertEqual(result["room_route"][0]["room_type"], 2)
+        self.assertEqual(result["pedestal_offers"][0]["price"], 15)
+        self.assertEqual([e["event"] for e in result["active_events"]], ["active_state", "active_use"])
+        self.assertEqual(result["d6_pedestal_observations"][0]["item_id"], 9)
+        self.assertEqual([e["event"] for e in result["boss_events"]], ["boss_seen", "boss_death"])
+        self.assertEqual(result["damage_by_floor"][0]["half_hearts_lost"], 2)
+
     def test_distinguishes_contact_from_inventory_and_resources(self):
         events = [dict(event="start", seed="TEST", continued=False), dict(event="room"),
                   dict(event="starting_item", item_id=2, before=0, after=1),

@@ -8,6 +8,8 @@ A versão inicial joga com movimento e tiro convencionais. Ela deixa compras, ac
 
 Cada linha `ISAAC_RUN` contém um evento JSON. `room` registra a entrada e se a sala é nova. `door` identifica a porta escolhida; a entrada seguinte confirma a travessia. `pedestal` identifica a intenção de aproximação. Para confirmar a coleta, consulte as variações de inventário do observador `ISAAC_AUDIT`. O evento periódico `progress` mostra vida, recursos, modo, posição e tempo desde o último progresso. `end` registra o desfecho e a razão.
 
+O observador registra os pedestais visíveis, seus preços e as mudanças de oferta em `pedestal_offer`. Com Curse of the Blind, a oferta omite o ID do item. `boss_seen` registra chefes visíveis e `boss_death` registra o callback de morte da entidade. O comando `python benchmark/run_audit.py caminho/do/log.txt` resume dano por andar a partir dos débitos registrados, rota com revisitas, ofertas, chefes e itens em ordem. Em capturas antigas, a ausência de eventos de oferta ou chefe indica que esse rastreio ainda não estava disponível. A coleta só é confirmada por ganho de inventário.
+
 O teste `benchmark/test_run_nav.lua` roda com Lua 5.3 a partir da raiz do projeto. Ele confere a seleção de tesouro, a volta de um beco, o tratamento de portas bloqueadas e a aproximação de objetos em uma grade com obstáculos.
 
 ## Comparar V2 e V3 em partidas completas
@@ -53,3 +55,15 @@ A execução V4 na sala 97 chegou à célula 70 e emitiu zero comandos de bomba.
 Para testar a correção, o driver pode selecionar `pair.navigation_revision="visible-plate-brake-v5"`. Dentro da célula planejada, o controlador solta o direcional a até 12 unidades do centro e mantém a frenagem enquanto permanece a até 16. Quando a velocidade chega a 0,5, revalida a posição efetiva. A rocha precisa estar a até 44 unidades, o primeiro segmento de recuo precisa estar livre e a previsão da cadeia e da folga do refúgio precisa continuar dentro do plano original. Se a posição falhar, tenta centralizar antes de frear novamente. O evento de comando inclui posição, velocidade e distância até a rocha.
 
 Com a trajetória registrada mantida fixa, a primeira amostra aceita pela V5 foi o frame 285, a 6,829 unidades do centro e velocidade 0,286. Em uma simulação separada com inércia, a V4 oscilou e a V5 freou até emitir o comando exatamente uma vez. A V5 ainda não jogou no motor. Colocação da bomba, dano, ativação da placa e passagem de andar continuam pendentes de confirmação no jogo.
+
+### Decisões com item ativo
+
+A auditoria emite `active_state` quando o item ou a carga do slot muda, e `active_use` quando o motor informa um uso. `d6_pedestal_ready` registra um pedestal visível observado com o D6 carregado. Registra o preço e preserva a ocultação da Maldição da Cegueira. A amostra é por pedestal e visita. Para contar oportunidades por visita, agrupe por andar, sala e visita, pois um uso pode rerrolar vários pedestais.
+
+Uma oportunidade registrada pode terminar em pegar, rerrolar ou voltar depois. Julgue a decisão a partir da build, da carga e das ofertas visíveis no momento. Compare o resultado do reroll só depois de executado. As capturas antigas têm troca de inventário e contato, com carga, ofertas completas e uso indisponíveis.
+
+### Retorno de sala do tesouro
+
+Na seed `BBND 6ML0`, a V4 coletou Multidimensional Baby na sala 82. A saída 2 observada estava aberta, mas o controlador manteve seu bloqueio até o limite de 5.400 ticks sem progresso. A revisão experimental `visible-treasure-exit-retry-v6` conserva a base V4 e permite até duas novas tentativas por visita à sala do tesouro, após 45 ticks, quando a porta usada na entrada está visível e aberta. Se a busca habitual falhar outra vez, verifica o piso visível e considera a posição de entrada observada. O teste de regressão simula a recusa da consulta de caminho seguida de uma rota de piso livre.
+
+Na retomada do lote no motor, a mesma seed e variante de sala geraram Glitter Bombs. O controlador emitiu `door_retry` na porta 2 no tick 1262, e o jogo confirmou a entrada na sala 83 no tick 1329. A tentativa derrotou Baby Plum e desceu ao Basement II. As ofertas variaram entre as tentativas com essa seed.

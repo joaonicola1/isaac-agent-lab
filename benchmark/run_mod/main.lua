@@ -6,6 +6,7 @@ local search=setting~="original" and include("run_short_search") or nil
 local breach=setting=="driver" and include("run_breach") or nil
 local breachId="visible-plate-breach-v4"
 local brakeId="visible-plate-brake-v5"
+local exitRetryId="visible-treasure-exit-retry-v6"
 local function breachReady(revision)
     return type(breach)=="table" and breach.id==breachId and type(breach.tick)=="function" and type(breach.plan)=="function"
         and (revision~=brakeId or breach.brakeId==brakeId)
@@ -108,12 +109,16 @@ local function enter()
                 if d<distance then back,distance=slot,d end
             end
         end
-        if back then info.links[back],info.entrySlot=pending.from,back end
+        if back then
+            info.links[back],info.entrySlot=pending.from,back
+            info.entryPosition=Isaac.GetPlayer(0).Position
+        end
     end
     state.id,state.pending,state.focus,state.hpSeen=id,nil,nil,{}
     state.skipped,state.covered,state.pedestals={},info.covered,{}
     state.navReason,state.exploreGoal,state.surveyCell=nil,nil,nil
     state.plateAttempts={}
+    state.exitRetries,state.exitRetryAt=0,0
     if info.breach then info.breach.task=nil end
     bomb=false
     walk,shot=nil,nil
@@ -137,7 +142,7 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED,function(_,continued)
     end
     if search and (game:GetLevel():GetStage()~=LevelStage.STAGE1_1 or (selected~="v2" and selected~="v3")) then return end
     local revision=pair and pair.navigation_revision
-    local wantsBreach=revision==breachId or revision==brakeId
+    local wantsBreach=revision==breachId or revision==brakeId or revision==exitRetryId
     if wantsBreach and not breachReady(revision) then
         Isaac.DebugString("ISAAC_RUN_MODULE "..json.encode({module="run_breach",ready=false,reason="arm_rejected",run_id=pair.run_id}))
         return
@@ -265,11 +270,27 @@ local function traverse(room,observed,p,openOnly)
     end
     state.navReason=reason
     local dest=slot and info.positions[slot]
-    if not dest or info.blocked[slot] then return false end
+    if not dest then return false end
+    local door=state.navRevision==exitRetryId and room:IsClear() and room:GetType()==RoomType.ROOM_TREASURE
+        and slot==info.entrySlot and room:GetDoor(slot)
+    local canRecover=door and onScreen(door.Position) and door:IsOpen()
+    if info.blocked[slot] then
+        if not canRecover or state.exitRetries>=2 or state.tick<state.exitRetryAt then return false end
+        state.exitRetries=state.exitRetries+1
+        state.focus=nil
+        info.blocked[slot]=nil
+        log("door_retry",{slot=slot,attempt=state.exitRetries,reason="open_treasure_entry"})
+    end
     local facing=outward[slot%4+1]
     local inside=dest.pos-facing*40
     local age=focus("door:"..slot,"door",{slot=slot,target_type=dest.type,reason=reason,remembered=not onScreen(dest.pos)})
-    if age>330 then info.blocked[slot]=true; state.pending=nil; state.navReason="door_timeout"; return false end
+    if age>330 then
+        info.blocked[slot]=true
+        state.pending=nil
+        state.navReason="door_timeout"
+        state.exitRetryAt=state.tick+45
+        return false
+    end
     local delta=p.Position-inside
     local offset=delta:Dot(facing)
     local across=math.abs(delta.X*facing.Y-delta.Y*facing.X)
@@ -278,7 +299,19 @@ local function traverse(room,observed,p,openOnly)
         state.pending={from=state.id,slot=slot}
     else
         local step,reachable=nav.path(observed,p.Position,inside)
-        if not reachable then info.blocked[slot]=true; state.navReason="door_path_blocked"; return false end
+        if not reachable and canRecover and state.exitRetries>0 then
+            local visibleRoom=observedRoom(room)
+            step,reachable=nav.visibleFloorPath(visibleRoom,p.Position,inside,p.Size)
+            if not reachable and info.entryPosition and (info.entryPosition-p.Position):Length()>8 then
+                step,reachable=nav.visibleFloorPath(visibleRoom,p.Position,info.entryPosition,p.Size)
+            end
+        end
+        if not reachable then
+            info.blocked[slot]=true
+            state.navReason="door_path_blocked"
+            state.exitRetryAt=state.tick+45
+            return false
+        end
         walk=step
     end
     state.mode="door"
