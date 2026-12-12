@@ -38,6 +38,7 @@ class AttemptBoundaryTests(unittest.TestCase):
                      [a, r, run("end")],
                      [a, r, run("progress", run_id="second")],
                      [r, audit("start", run_id="second")],
+                     [audit("start", run_id="first"), run("start")],
                      [audit("start", run_id="second"), r],
                      [audit("start", run_id="first"), audit("end", 2, run_id="other")],
                      [a, run("start", seed=" ")],

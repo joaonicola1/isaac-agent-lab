@@ -40,7 +40,8 @@ local room={IsFirstVisit=function() return true end,GetType=function() return 1 
 function Game()
     return {GetLevel=function() return level end,GetFrameCount=function() return tick end,
             GetNumPlayers=function() return 1 end,GetRoom=function() return room end,
-            GetSeeds=function() return {GetStartSeedString=function() return "TEST" end} end,
+            GetSeeds=function() return {GetStartSeedString=function() return "TEST" end,
+                                        GetStartSeed=function() return -1 end} end,
             Difficulty=0,Challenge=0}
 end
 dofile("benchmark/run_audit_mod/main.lua")
@@ -88,3 +89,17 @@ assert(changes==1 and starting==1 and resources==1 and contacts==2 and ended==1)
 assert(offers==2 and bossSeen==1 and bossDeaths==1)
 assert(activeStates==2 and activeUses==1 and d6Offers==2)
 print("OK: itens, ofertas, ocultação, chefes, recursos e morte.")
+
+assert(events[1].run_id == nil)
+_G.IsaacAgentPair={seed=4294967295,run_id="S1"}
+local offset=#events
+callbacks.MC_POST_GAME_STARTED(nil,false)
+_G.IsaacAgentPair.run_id="S2"
+callbacks.MC_PRE_GAME_EXIT()
+assert(events[#events].event=="end")
+for i=offset+1,#events do assert(events[i].run_id=="S1") end
+_G.IsaacAgentPair.seed=123
+callbacks.MC_POST_GAME_STARTED(nil,false)
+assert(events[#events].run_id==nil)
+_G.IsaacAgentPair=nil
+print("OK: identificador da tentativa preservado e seed alheia ignorada.")

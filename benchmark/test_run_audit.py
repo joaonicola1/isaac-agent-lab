@@ -17,6 +17,7 @@ class AuditTest(unittest.TestCase):
                      dict(event="d6_pedestal_ready", item_id=9, price=15),
                      dict(event="active_use", item_id=105, slot=0),
                      dict(event="boss_seen", type=501), dict(event="boss_death", type=501)])
+        lines.insert(0, 'ISAAC_RUN {"event":"start","seed":"TEST"}')
         lines.append('ISAAC_RUN {"event":"damage","stage":1,"stage_type":0,"hp_before":6,"hp_after":4}')
         result = summarize(lines)
         self.assertEqual(result["room_route"][0]["room_type"], 2)

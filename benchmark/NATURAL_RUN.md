@@ -67,3 +67,11 @@ Uma oportunidade registrada pode terminar em pegar, rerrolar ou voltar depois. J
 Na seed `BBND 6ML0`, a V4 coletou Multidimensional Baby na sala 82. A saída 2 observada estava aberta, mas o controlador manteve seu bloqueio até o limite de 5.400 ticks sem progresso. A revisão experimental `visible-treasure-exit-retry-v6` conserva a base V4 e permite até duas novas tentativas por visita à sala do tesouro, após 45 ticks, quando a porta usada na entrada está visível e aberta. Se a busca habitual falhar outra vez, verifica o piso visível e considera a posição de entrada observada. O teste de regressão simula a recusa da consulta de caminho seguida de uma rota de piso livre.
 
 Na retomada do lote no motor, a mesma seed e variante de sala geraram Glitter Bombs. O controlador emitiu `door_retry` na porta 2 no tick 1262, e o jogo confirmou a entrada na sala 83 no tick 1329. A tentativa derrotou Baby Plum e desceu ao Basement II. As ofertas variaram entre as tentativas com essa seed.
+
+### Integridade dos registros por tentativa
+
+Passe uma única tentativa a `benchmark/run_audit.py`. O auditor aceita uma captura parcial desde o início e mantém os finais ausentes como `null`. Um controlador presente deve começar com `ISAAC_RUN start`. Os dois inícios devem preceder o primeiro término se os dois canais estiverem presentes. A ordem dos callbacks pode variar. Um controlador travado seguido de uma saída manual, por exemplo, conserva os dois desfechos.
+
+No modo de lote, o observador copia o `run_id` disponível no início da partida quando a seed do driver coincide com a do jogo. O leitor exige que o identificador permaneça estável em cada fluxo e confere as seeds e os identificadores disponíveis. Reserve IDs distintos por tentativa dentro de cada lote. Capturas antigas sem ID no observador continuam legíveis. Em arquivos legados, o leitor não consegue distinguir todas as misturas possíveis de duas partidas na mesma seed. Preserve as fronteiras originais de captura e não use fragmentos concatenados como uma única tentativa.
+
+Para exercitar os casos de sequência, rode `python -m unittest discover -s benchmark -p test_attempt_boundary.py`. A verificação do identificador no mod está em `benchmark/test_run_audit.lua`.
