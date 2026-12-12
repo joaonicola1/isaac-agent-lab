@@ -6,12 +6,12 @@ Isaac Agent Lab é um projeto independente de fã. *The Binding of Isaac: Repent
 
 ## Material visual
 
-A composição da capa segue o formato do [Rotom Desk](https://github.com/joaonicola1/rotom-desk). A moldura, a gota em pixel art e os gráficos são desenhados pelo [HTML e SVG da demonstração](../demo/template.html).
+A capa é uma ilustração de fã gerada com o ImageGen da OpenAI para este projeto. O desenho usa como referências visuais a [galeria de Repentance da Nicalis](https://www.nicalis.com/games/thebindingofisaacrepentance) e os [rabiscos da sala inicial do Basement](https://www.gameblast.com.br/2015/02/binding-isaac-rebirth-analise.html).
 
 | Imagem | Origem |
 | --- | --- |
-| [Capa](assets/capa.png) | Abra `index.html#capa` em 1600 × 590. Mostra a amostra 185 da oitava tentativa com linha de tiro. |
-| [Regra anterior](assets/anterior.png) e [linha de tiro](assets/linha.png) | Cartões da primeira tentativa com o trajeto inteiro, em uma janela de 1200 pixels de largura. |
+| [Capa](assets/capa.png) | Composição ilustrada de Isaac com uma anotação de rota, uma chave e o D6. |
+| [Regra anterior](assets/anterior.png) e [linha de tiro](assets/linha.png) | Capturas da primeira tentativa na [demo offline](../index.html), com o trajeto inteiro e janela de 1200 pixels de largura. Os ícones são desenhos vetoriais do [template](../demo/template.html). O contorno da sala é esquemático. |
 
 ## De onde vieram as 5.149 amostras
 

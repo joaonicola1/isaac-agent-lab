@@ -7,86 +7,80 @@
 <title>Isaac Agent Lab · Quatro Horfs</title>
 <style>
 *{box-sizing:border-box}
-:root{color-scheme:dark;--ink:#200f1d;--paper:#ffefda;--gold:#ffda79;--red:#ff9286;--mint:#82eacb}
-body{margin:0;color:var(--paper);font:16px/1.45 "Segoe UI",Arial,sans-serif;background:repeating-conic-gradient(#271b2b 0 25%,#2d1f30 0 50%) 0 0/48px 48px}
-main{width:min(1120px,95%);margin:34px auto}
+:root{--ink:#251b16;--paper:#f4dfb9;--red:#941e1d;--pen:"Ink Free","Chalkboard SE","Comic Sans MS",cursive}
+body{margin:0;color:var(--paper);font:16px/1.45 "Segoe UI",Arial,sans-serif;background-color:#241711;
+background-image:radial-gradient(ellipse at 50% 22%,#9158363d,transparent 64%,#080604bd),
+repeating-linear-gradient(1deg,transparent 0 5px,#20120942 6px 7px,transparent 9px 13px),
+repeating-linear-gradient(0deg,#170e09 0 4px,#40291c 5px,#291c17 11px,#342218 80px,#160e09 84px)}
+body:after,.panel:before,article:before{content:"";position:absolute;inset:0;pointer-events:none;filter:url(#grain);opacity:.15}
+body:after{position:fixed;z-index:-1}
+main{width:min(1120px,94%);margin:30px auto}
 h1,h2,p{margin:0}
-h1,.brand{font-family:"Arial Black","Segoe UI",sans-serif;font-weight:950;color:var(--gold);letter-spacing:-.05em;text-shadow:0 4px #802e40}
-h1{font-size:clamp(30px,5vw,52px);line-height:1.14;margin:5px 0 12px}
+h1,h2,.score,.logo,button,.caption strong{font-family:var(--pen);font-weight:900;text-transform:uppercase}
+h1{font-size:clamp(30px,4.5vw,54px);line-height:1.14;margin:12px 0;color:#ffe6c2;-webkit-text-stroke:1.4px;text-shadow:2px 3px #120a07;transform:rotate(-1deg)}
 header,.bar,.row,.keys,.caption,.strip,.logo{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 header,.row,.caption{justify-content:space-between}
-.logo,.tag,.caption, .keys,output{font-family:Consolas,monospace;font-size:14px}
-.logo,.tag{font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--gold)}
-.logo svg{width:27px;height:31px}
-.panel,article,.cover{border:3px solid var(--ink);border-radius:16px;box-shadow:0 5px 0 #160d18,inset 0 0 0 2px #a06154;background:#402836}
-.panel{padding:20px;margin:22px 0}
-.bar{margin-top:10px;gap:7px}
-button{font:700 16px "Segoe UI",sans-serif;cursor:pointer;background:#5e3b4b;color:var(--paper);box-shadow:inset 0 2px #875267,0 3px var(--ink);border:2px solid var(--ink);border-radius:8px;padding:9px 13px}
-button:hover{background:#754658}
-button:focus-visible,input:focus-visible{outline:3px solid white;outline-offset:3px}
-button[aria-pressed=true],#all{background:var(--gold);color:#3d1925;box-shadow:inset 0 -3px #e29950,0 3px var(--ink)}
-.bar button{flex:1;padding:8px 3px;min-width:36px}
-.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-article{--tone:var(--red);padding:19px;background:#382331}
-article:nth-child(2){--tone:var(--mint)}
-h2{font-size:22px;letter-spacing:-.03em}
-.score{font:bold 22px Consolas,monospace;color:var(--tone)}
-.map{display:block;border:2px solid #160e19;background:#241725;border-radius:9px;width:100%;margin:14px 0 10px}
-.caption{color:#f0c7ac;gap:5px}
-.caption strong{color:var(--tone)}
-.strip{margin-top:16px;padding-top:13px;border-top:1px solid #704655;justify-content:space-between}
+.tag,.caption,.keys,output{font-family:Consolas,monospace;font-size:14px;font-weight:700}
+.logo,.tag{letter-spacing:.05em;color:#f5dcb8}
+.logo{font-size:23px;-webkit-text-stroke:.7px}
+.logo svg{width:40px;height:40px}
+.panel,article{position:relative;color:var(--ink);isolation:isolate;background:radial-gradient(ellipse at 55% 40%,#f6e2bf 5%,#edd2a9 72%,#c49d74 100%);clip-path:polygon(0 3%,2% 2%,3% 0,10% 1%,12% 0,24% 1%,26% 0,43% 1%,52% 0,74% 1%,77% 0,88% 1%,98% 0,100% 3%,99.6% 9%,100% 19%,99.4% 24%,100% 28%,99.5% 45%,100% 60%,99.3% 63%,100% 68%,99.3% 80%,100% 95%,98% 100%,91% 99%,89% 100%,82% 99%,79% 100%,62% 99%,53% 100%,48% 99%,40% 100%,27% 99%,26% 97%,25% 99%,14% 100%,11% 99%,3% 100%,0 98%,.5% 82%,0 78%,1% 70%,0 69%,.4% 55%,0 48%,.5% 26%,0 21%,.5% 10%)}
+.panel:before,article:before{mix-blend-mode:multiply;z-index:-1;opacity:.42}
+.panel{padding:19px 26px 24px;margin:22px 0}
+.bar{margin-top:6px;gap:6px}
+button{position:relative;font-size:21px;cursor:pointer;color:var(--ink);background:none;border:0;padding:6px 12px;-webkit-text-stroke:.55px}
+button:hover{color:var(--red);text-decoration:underline}
+button:focus-visible,input:focus-visible{outline:3px dashed var(--red);outline-offset:1px}
+button[aria-pressed=true]{color:var(--red)}
+button[aria-pressed=true]:before{content:"";position:absolute;inset:2px 8%;border:3px solid;border-radius:49% 60% 50% 47%;transform:rotate(-9deg);box-shadow:1px 1px var(--red)}
+.bar button{flex:1;padding:7px 3px;min-width:30px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;filter:drop-shadow(0 5px 4px #100906)}
+article{--tone:#a1261f;padding:23px}
+article:nth-child(2){--tone:#25516a}
+h2{font-size:27px;letter-spacing:-.03em;-webkit-text-stroke:.85px;transform:rotate(-2deg)}
+.score{font-size:22px;color:var(--tone);-webkit-text-stroke:.65px;transform:rotate(3deg);border-bottom:3px solid;border-radius:0 0 45% 12%}
+.map{display:block;width:100%;margin:10px 0 6px;overflow:visible}
+.caption{gap:5px}
+.caption strong{font-size:19px;color:var(--tone);-webkit-text-stroke:.5px}
+.strip{margin-top:10px;padding-top:10px;border-top:2px dashed #5b452d85;justify-content:space-between}
 .strip b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
-small{font-size:13px;color:#e6bda9}
-.keys{margin:19px 0;justify-content:center;gap:18px}
-.keys span:first-child{color:var(--gold)}
-.keys span:nth-child(2){color:#f48396}
-.keys span:last-child{color:#8ed7ff}
-.timeline{display:flex;align-items:center;gap:16px;margin-top:14px}
-input{width:100%;min-width:0;accent-color:var(--gold);cursor:pointer}
-#all{white-space:nowrap;font-size:14px}
-footer{color:#edd9d1;max-width:90ch;margin:24px auto;font-size:15px}
+small{font-size:13px;color:#533924;font-weight:600}
+.keys{margin:17px 0;justify-content:center;gap:18px}
+.keys span{display:flex;align-items:center;gap:6px}
+.keys svg{width:26px;height:26px}
+.timeline{display:flex;align-items:center;gap:16px;margin-top:10px}
+input{width:100%;min-width:0;accent-color:var(--red);cursor:pointer}
+#all{white-space:nowrap;font-size:16px;border-bottom:2px solid var(--red);padding:4px 0;color:var(--red);transform:rotate(-2deg)}
+footer{color:#e6d0bc;max-width:92ch;margin:24px auto;font-size:15px}
 footer p+p{margin-top:10px}
-.cover{display:none}
-#capa:target{width:1552px;height:542px;margin:22px 24px;display:grid;grid-template-columns:46% 54%;align-items:center;padding:20px 34px;background:linear-gradient(125deg,#38202f,#472739);box-shadow:inset 0 0 0 5px #ffc982,inset 0 0 0 16px #a35444,inset 0 0 0 20px #371527,0 9px #170c16}
-#capa:target ~ main{display:none}
-body:has(:target){background:repeating-conic-gradient(#753146 0 25%,#622b40 0 50%) 0 0/48px 48px}
-.brand{font-size:76px;line-height:1.16;margin:24px 0 30px;-webkit-text-stroke:6px #2b0f20;paint-order:stroke fill;text-shadow:0 8px #a33f49}
-.copy{padding-left:28px}
-.copy .logo{font:italic 900 33px "Segoe UI",sans-serif;color:#fff1d6;text-transform:none;letter-spacing:-.03em}
-.copy .logo svg{width:48px;height:56px}
-.copy p{font-size:33px;font-weight:700;line-height:1.3}
-.chips{display:flex;gap:16px;margin-top:34px}
-.chips b{font-size:23px;padding:7px 18px 10px;background:linear-gradient(#ae5669,#782d4d);border:3px solid #220f21;border-radius:10px;box-shadow:inset 0 0 0 2px #ec9a88,0 4px #210b19}
-#capa article{width:752px;padding:16px 24px;--tone:var(--mint);justify-self:end;border:4px solid #200d1a;box-shadow:inset 0 0 0 3px #dd945c,0 7px #240d1c;background:#392131}
-#capa .map{margin:9px 0;height:350px}
-#capa h2,#capa .score{font-size:29px}
-#capa .caption{font-size:21px}
-#capa .strip{display:none}
-@media(max-width:800px){
-main{margin:20px auto}.cards{grid-template-columns:1fr}.bar{display:grid;grid-template-columns:repeat(6,1fr)}.panel,article{padding:14px}
-.keys{gap:10px;font-size:12px}h2,.score{font-size:18px}.caption{font-size:12px}.strip b{font-size:18px}.strip{gap:6px}small{font-size:12px}
+@media(max-width:850px){
+main{margin:20px auto}.cards{grid-template-columns:1fr}.bar{display:grid;grid-template-columns:repeat(6,1fr)}.panel,article{padding:17px 15px}
+.keys{gap:8px;font-size:12px}.keys svg{width:21px}h2{font-size:clamp(17px,5vw,22px)}.score{font-size:clamp(15px,4.2vw,18px)}.caption{font-size:12px}.caption strong{font-size:15px}.strip b{font-size:17px}.strip{gap:5px}small{font-size:12px}#all{font-size:13px}
 }
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-<symbol id="drop" viewBox="0 0 16 18">
-<path fill="#200e1a" d="M7 0h2v2h2v3h2v2h2v3h1v5h-2v2h-3v1H5v-1H2v-2H0v-5h1V7h2V5h2V2h2z"/>
-<path fill="#5892d3" d="M7 3h2v2h2v2h2v3h1v4h-2v1H4v-1H2v-4h1V7h2V5h2z"/>
-<path fill="#96dcfa" d="M7 3h2v2h2v2h1v5h-2v1H3V9h1V7h1V5h2z"/>
-<path fill="#fff" d="M6 6h2v2H6v3H4V8h2z"/>
-</symbol></svg>
-<div id="capa" class="cover" aria-hidden="true">
-<div class="copy">
-<div class="logo"><svg><use href="#drop"/></svg>The Binding of Isaac</div>
-<div class="brand">Isaac Agent Lab</div>
-<p>Um agente em busca da<br>partida perfeita.</p>
-<div class="chips"><b>Combate</b><b>Rotas</b><b>Itens</b></div>
-</div>
-</div>
+<defs>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".62" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+<symbol id="agent" viewBox="-21 -21 42 42">
+<path d="M-18 0Q-19-18 0-18Q18-18 18 0Q19 15 0 16Q-18 15-18 0Z" stroke="#180e0b" stroke-width="3" fill="#f5baa3"/>
+<path d="M-10 1V14M10 1V14" stroke="#74c6ed" stroke-width="6"/>
+<g fill="#211411"><circle cx="-9" cy="-1" r="5"/><circle cx="9" cy="-1" r="5"/></g>
+<path d="M-10-3h2M8-3h2" stroke="white" stroke-width="2"/>
+<path d="M-4 10Q0 3 4 10" stroke="#251914" stroke-width="2.5" fill="none"/>
+</symbol>
+<symbol id="enemy" viewBox="-20 -20 40 40">
+<path d="M-16 6Q-21-13-4-16L0-14 5-16Q20-11 16 6L12 13 6 12Q0 20-7 13L-14 12Z" stroke="#231410" stroke-width="3" fill="#b15e50"/>
+<ellipse cy="5" rx="9" ry="10" fill="#29140f"/>
+<path d="M-13-4L-8-6M13-4L8-6" stroke="#231410" stroke-width="3"/>
+<path d="M-4-3v3M3-3v3" stroke="#f4e4cb" stroke-width="3"/>
+</symbol>
+<symbol id="tear" viewBox="-9 -9 18 18"><circle r="7" stroke="#351614" stroke-width="2.5" fill="#d94133"/><circle cx="-2" cy="-2" r="2" fill="#fff"/></symbol>
+</defs></svg>
 <main>
 <header>
-<div class="logo"><svg aria-hidden="true"><use href="#drop"/></svg>Isaac Agent Lab</div>
+<div class="logo"><svg aria-hidden="true"><use href="#agent"/></svg>Isaac Agent Lab</div>
 <div class="tag">Basement I · d.73 · 16YT Q0HZ</div>
 </header>
 <h1>Quatro Horfs, duas estratégias</h1>
@@ -100,7 +94,7 @@ main{margin:20px auto}.cards{grid-template-columns:1fr}.bar{display:grid;grid-te
 </div>
 </section>
 <div class="cards" id="charts"></div>
-<div class="keys"><span>◆ Agente</span><span>● Inimigo</span><span>✦ Projétil hostil</span></div>
+<div class="keys"><span><svg aria-hidden="true"><use href="#agent"/></svg>Agente</span><span><svg aria-hidden="true"><use href="#enemy"/></svg>Inimigo</span><span><svg aria-hidden="true"><use href="#tear"/></svg>Projétil hostil</span></div>
 <footer>
 <p><strong>Como ler os gráficos.</strong> Cada linha une posições observadas a cada três atualizações do jogo. Os símbolos mostram a última amostra disponível de cada combate. As rochas não aparecem no gráfico. O contador de limpezas e a mediana incluem as 12 tentativas de cada lote.</p>
 <p><strong>Limite do teste.</strong> O ciclo inclui o reinício da sala. O limite de combate era de 900 atualizações. O número seleciona a tentativa de mesma ordem em cada lote histórico. A aleatoriedade variou entre as tentativas.</p>
@@ -110,10 +104,12 @@ main{margin:20px auto}.cards{grid-template-columns:1fr}.bar{display:grid;grid-te
 <article>
 <div class="row"><h2></h2><span class="score"></span></div>
 <svg class="map" viewBox="20 94 600 362" role="img">
-<g stroke="#452a3c" stroke-width="1" class="grid"></g>
-<path class="route" fill="none" stroke="var(--tone)" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+<path d="M26 101L187 104 337 101 454 103 613 100 611 204 615 339 610 448 455 445 328 449 184 446 27 449 30 325 26 179Z" fill="#88633f" fill-opacity=".09" stroke="#36261b" stroke-width="4" stroke-linejoin="round"/>
+<path d="M24 109L612 105M34 103L28 446M29 443L612 450M609 443L615 110" stroke="#382319" fill="none" stroke-width="1.8" opacity=".72"/>
+<path d="M294 103l3 13 48 -1 -1 -12M297 449l-1 -13 49 1 -2 11M28 253l13 2 -1 44 -12 0M613 254l-12 1 -1 44 13 -1" fill="#937451" stroke="#302117" stroke-width="3"/>
+<path class="route" fill="none" stroke="var(--tone)" stroke-linecap="round" stroke-linejoin="round" stroke-width="5" stroke-dasharray="10 8"/>
 <g class="entities"></g>
-<path class="agent" d="M0 -12L12 0 0 12 -12 0Z" stroke="#29101b" stroke-width="3" fill="#ffda79"/>
+<use class="agent" href="#agent" x="-21" y="-21" width="42" height="42"/>
 </svg>
 <div class="caption"><strong></strong><span></span></div>
 <div class="strip">
@@ -130,9 +126,6 @@ const cards=data.map((arm,i)=>{
   const card=byId('card').content.firstElementChild.cloneNode(true)
   card.querySelector('h2').textContent=i?'Linha de tiro':'Regra anterior'
   card.querySelector('.score').textContent=arm.clears+'/12 limpas'
-  const grid=card.querySelector('.grid')
-  for(let x=40;x<=600;x+=40) grid.innerHTML+='<path d="M'+x+' 94v362"/>'
-  for(let y=120;y<=440;y+=40) grid.innerHTML+='<path d="M20 '+y+'h600"/>'
   byId('charts').append(card)
   return card
 })
@@ -143,9 +136,9 @@ function paint(card,arm,trial,index){
   const points=trial.frames.slice(0,pos+1).map(([a,b])=>a+' '+b)
   card.querySelector('.route').setAttribute('d','M'+points.join(' L'))
   card.querySelector('.agent').setAttribute('transform','translate('+x+' '+y+')')
-  card.querySelector('.entities').innerHTML=enemies.map(([a,b])=>
-    '<circle cx="'+a+'" cy="'+b+'" r="11" fill="#f48396" stroke="#2c1120" stroke-width="3"/>').join('')+
-    shots.map(([a,b])=>'<path transform="translate('+a+' '+b+')" d="M0 -7L3 -2 7 0 3 2 0 7 -3 2 -7 0 -3 -2Z" fill="#8ed7ff"/>').join('')
+  const mark=(id,a,b,r)=>'<use href="#'+id+'" x="'+(a-r)+'" y="'+(b-r)+'" width="'+(2*r)+'" height="'+(2*r)+'"/>'
+  card.querySelector('.entities').innerHTML=enemies.map(([a,b])=>mark('enemy',a,b,19)).join('')+
+    shots.map(([a,b])=>mark('tear',a,b,9)).join('')
   const label='Amostra '+(pos+1)+' de '+trial.frames.length
   card.querySelector('.map').setAttribute('aria-label',label+'. Agente em '+x+', '+y+'. Inimigos visíveis: '+enemies.length+'. Projéteis: '+shots.length+'.')
   card.querySelector('.caption span').textContent=label
@@ -176,10 +169,6 @@ data[0].trials.forEach((_,i)=>{
 slider.oninput=draw
 byId('all').onclick=showAll
 select(0)
-const preview=cards[1].cloneNode(true)
-paint(preview,data[1],data[1].trials[7],184)
-preview.querySelector('.caption strong').textContent='Combate 08'
-byId('capa').append(preview)
 </script>
 </body>
 </html>

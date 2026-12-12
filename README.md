@@ -1,4 +1,4 @@
-![Isaac Agent Lab · Trajetória do oitavo combate contra quatro Horfs em Repentance+](docs/assets/capa.png)
+![Isaac Agent Lab · Isaac diante de um mapa rabiscado com uma chave e o D6](docs/assets/capa.png)
 
 # Isaac Agent Lab
 
@@ -16,7 +16,7 @@ Baixe o [**index.html**](index.html) pelo botão **Download raw file** do GitHub
 
 1. Selecione **01**. Na primeira estratégia, o agente avança pelo centro e para. Na segunda, ele muda de direção para alinhar o tiro.
 2. Arraste a barra para ver onde estavam o agente, os inimigos e os projéteis. Cada ponto vem de uma observação do jogo.
-3. Selecione **08** e avance até a amostra **185** para encontrar a cena da capa. Clique em **Ver trajeto inteiro** para comparar os tempos finais.
+3. Selecione **08** e avance até a amostra **185** para ver como o agente se posicionou em relação ao último inimigo na estratégia de linha de tiro. Clique em **Ver trajeto inteiro** para comparar os tempos finais.
 
 <table>
 <tr><th width="50%">Antes · Mira e esquiva</th><th width="50%">Depois · Busca de linha de tiro</th></tr>
