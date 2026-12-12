@@ -1,0 +1,261 @@
+{
+  "hashes": {
+    "d6_observed.py": "63efa8a74012941d08eb48c19093054bc957e1f69f6d0b7b102ae5e0e501c594",
+    "d6_conservative.py": "965d6dfe586062724706cc50f60aa23e2add8a2860c36d621d28625c17e2e585",
+    "d6_sensitivity.py": "8b15e36bd54d3157d7299b2ca1ded05b8a3a943e8cf521d58abf60626a194800",
+    "d6.py": "3cedc097f402341ccc05ad2bc3cfdca375874cbc4af4dd3a1ae5aa2192f2cbf0",
+    "d6_shift.py": "236f92f34c1217add4112c3167b92e6b8a34549241d043c4b0cc2d3e2fa04ccf",
+    "benchmark.py": "e015086f1c0779e5eba5331f48ba356c24eed5c949078d4633f9f4f52924b1f6"
+  },
+  "regimes": [
+    {
+      "neutral": 0,
+      "return_damage": 0
+    },
+    {
+      "neutral": 0.3,
+      "return_damage": 0.2
+    },
+    {
+      "neutral": 0.6,
+      "return_damage": 0.4
+    },
+    {
+      "neutral": 0.8,
+      "return_damage": 0.75
+    }
+  ],
+  "summary": {
+    "changed": {
+      "delta_pp": 1.7130533854166667,
+      "ci95_pp": [
+        1.3957046086364286,
+        2.030402162196905
+      ],
+      "blocks_pp": [
+        1.4322916666666667,
+        1.1393229166666667,
+        2.0833333333333335,
+        1.9856770833333333,
+        1.4973958333333333,
+        2.1484375,
+        1.9856770833333333,
+        1.4322916666666667
+      ]
+    },
+    "stable": {
+      "delta_pp": 0.01220703125,
+      "ci95_pp": [
+        -0.07972191964272181,
+        0.10413598214272181
+      ],
+      "blocks_pp": [
+        -0.09765625,
+        0.09765625,
+        0.0,
+        0.09765625,
+        -0.1953125,
+        0.09765625,
+        0.09765625,
+        0.0
+      ]
+    },
+    "recent_vs_fixed": {
+      "delta_pp": 0.927734375,
+      "ci95_pp": [
+        0.59253042574028,
+        1.26293832425972
+      ],
+      "blocks_pp": [
+        0.87890625,
+        1.3671875,
+        1.171875,
+        0.68359375,
+        0.68359375,
+        1.5625,
+        0.390625,
+        0.68359375
+      ]
+    },
+    "frozen_vs_fixed": {
+      "delta_pp": -0.7853190104166666,
+      "ci95_pp": [
+        -1.238939554581327,
+        -0.3316984662520062
+      ],
+      "blocks_pp": [
+        -0.5533854166666666,
+        0.22786458333333334,
+        -0.9114583333333334,
+        -1.3020833333333333,
+        -0.8138020833333334,
+        -0.5859375,
+        -1.5950520833333333,
+        -0.7486979166666666
+      ]
+    },
+    "grid": [
+      {
+        "source": 0,
+        "dest": 0,
+        "pairs": 2048,
+        "fixed": 1028,
+        "frozen": 1047,
+        "recent": 1047,
+        "gains": 2,
+        "losses": 2
+      },
+      {
+        "source": 0,
+        "dest": 1,
+        "pairs": 2048,
+        "fixed": 983,
+        "frozen": 962,
+        "recent": 983,
+        "gains": 35,
+        "losses": 14
+      },
+      {
+        "source": 0,
+        "dest": 2,
+        "pairs": 2048,
+        "fixed": 938,
+        "frozen": 888,
+        "recent": 957,
+        "gains": 79,
+        "losses": 10
+      },
+      {
+        "source": 0,
+        "dest": 3,
+        "pairs": 2048,
+        "fixed": 906,
+        "frozen": 809,
+        "recent": 944,
+        "gains": 138,
+        "losses": 3
+      },
+      {
+        "source": 1,
+        "dest": 0,
+        "pairs": 2048,
+        "fixed": 1028,
+        "frozen": 1033,
+        "recent": 1047,
+        "gains": 20,
+        "losses": 6
+      },
+      {
+        "source": 1,
+        "dest": 1,
+        "pairs": 2048,
+        "fixed": 983,
+        "frozen": 984,
+        "recent": 983,
+        "gains": 4,
+        "losses": 5
+      },
+      {
+        "source": 1,
+        "dest": 2,
+        "pairs": 2048,
+        "fixed": 938,
+        "frozen": 937,
+        "recent": 957,
+        "gains": 27,
+        "losses": 7
+      },
+      {
+        "source": 1,
+        "dest": 3,
+        "pairs": 2048,
+        "fixed": 906,
+        "frozen": 903,
+        "recent": 944,
+        "gains": 44,
+        "losses": 3
+      },
+      {
+        "source": 2,
+        "dest": 0,
+        "pairs": 2048,
+        "fixed": 1028,
+        "frozen": 999,
+        "recent": 1047,
+        "gains": 56,
+        "losses": 8
+      },
+      {
+        "source": 2,
+        "dest": 1,
+        "pairs": 2048,
+        "fixed": 983,
+        "frozen": 981,
+        "recent": 983,
+        "gains": 20,
+        "losses": 18
+      },
+      {
+        "source": 2,
+        "dest": 2,
+        "pairs": 2048,
+        "fixed": 938,
+        "frozen": 955,
+        "recent": 957,
+        "gains": 3,
+        "losses": 1
+      },
+      {
+        "source": 2,
+        "dest": 3,
+        "pairs": 2048,
+        "fixed": 906,
+        "frozen": 941,
+        "recent": 944,
+        "gains": 4,
+        "losses": 1
+      },
+      {
+        "source": 3,
+        "dest": 0,
+        "pairs": 2048,
+        "fixed": 1028,
+        "frozen": 987,
+        "recent": 1047,
+        "gains": 68,
+        "losses": 8
+      },
+      {
+        "source": 3,
+        "dest": 1,
+        "pairs": 2048,
+        "fixed": 983,
+        "frozen": 977,
+        "recent": 983,
+        "gains": 26,
+        "losses": 20
+      },
+      {
+        "source": 3,
+        "dest": 2,
+        "pairs": 2048,
+        "fixed": 938,
+        "frozen": 955,
+        "recent": 957,
+        "gains": 4,
+        "losses": 2
+      },
+      {
+        "source": 3,
+        "dest": 3,
+        "pairs": 2048,
+        "fixed": 906,
+        "frozen": 944,
+        "recent": 944,
+        "gains": 0,
+        "losses": 0
+      }
+    ],
+    "promising": true
+  }
+}
