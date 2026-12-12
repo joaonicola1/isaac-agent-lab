@@ -1,0 +1,2391 @@
+{
+  "source_sha256": {
+    "d6_conservative.py": "965d6dfe586062724706cc50f60aa23e2add8a2860c36d621d28625c17e2e585",
+    "d6_sensitivity.py": "8b15e36bd54d3157d7299b2ca1ded05b8a3a943e8cf521d58abf60626a194800",
+    "d6.py": "3cedc097f402341ccc05ad2bc3cfdca375874cbc4af4dd3a1ae5aa2192f2cbf0",
+    "d6_observed.py": "63efa8a74012941d08eb48c19093054bc957e1f69f6d0b7b102ae5e0e501c594",
+    "benchmark.py": "e015086f1c0779e5eba5331f48ba356c24eed5c949078d4633f9f4f52924b1f6"
+  },
+  "summary": {
+    "delta_pp": 0.8544921875,
+    "ci95_pp": [
+      0.647490264517671,
+      1.061494110482329
+    ],
+    "by_block_pp": [
+      0.87890625,
+      0.439453125,
+      0.78125,
+      0.5859375,
+      0.87890625,
+      1.025390625,
+      1.07421875,
+      1.171875
+    ],
+    "regimes": [
+      {
+        "stress": {
+          "neutral": 0,
+          "return_damage": 0
+        },
+        "pairs": 4096,
+        "wins": {
+          "pegar": 1935,
+          "original": 2168,
+          "conservador": 2128,
+          "observado": 2168
+        },
+        "delta_pp": 0.9765625
+      },
+      {
+        "stress": {
+          "neutral": 0.3,
+          "return_damage": 0.2
+        },
+        "pairs": 4096,
+        "wins": {
+          "pegar": 1935,
+          "original": 2003,
+          "conservador": 2048,
+          "observado": 2048
+        },
+        "delta_pp": 0.0
+      },
+      {
+        "stress": {
+          "neutral": 0.6,
+          "return_damage": 0.4
+        },
+        "pairs": 4096,
+        "wins": {
+          "pegar": 1935,
+          "original": 1835,
+          "conservador": 1953,
+          "observado": 1979
+        },
+        "delta_pp": 0.634765625
+      },
+      {
+        "stress": {
+          "neutral": 0.8,
+          "return_damage": 0.75
+        },
+        "pairs": 4096,
+        "wins": {
+          "pegar": 1935,
+          "original": 1684,
+          "conservador": 1888,
+          "observado": 1962
+        },
+        "delta_pp": 1.806640625
+      }
+    ],
+    "promising": true
+  },
+  "blocks": [
+    {
+      "block": 0,
+      "regime": {
+        "neutral": 0,
+        "return_damage": 0
+      },
+      "parameters": {
+        "neutral": 0.0,
+        "return_damage": 0.0
+      },
+      "calibration": {
+        "neutral": {
+          "count": 401,
+          "observed": 101,
+          "expected": 111.00000000000065
+        },
+        "damage": {
+          "count": 512,
+          "observed": 62,
+          "expected": 68.64999999999989
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 237,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 261,
+          "rerolls": 256,
+          "returns": 219
+        },
+        "conservador": {
+          "wins": 259,
+          "rerolls": 182,
+          "returns": 73
+        },
+        "observado": {
+          "wins": 261,
+          "rerolls": 256,
+          "returns": 219
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 0,
+          "only_fixed": 2
+        },
+        "recarga": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 3,
+          "only_fixed": 1
+        },
+        "retorno_arriscado": {
+          "only_observed": 2,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210000,
+        210127
+      ],
+      "test_seeds": [
+        220000,
+        220127
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 0,
+      "regime": {
+        "neutral": 0.3,
+        "return_damage": 0.2
+      },
+      "parameters": {
+        "neutral": 0.3034482758620674,
+        "return_damage": 0.19702266832074
+      },
+      "calibration": {
+        "neutral": {
+          "count": 401,
+          "observed": 199,
+          "expected": 111.00000000000065
+        },
+        "damage": {
+          "count": 512,
+          "observed": 156,
+          "expected": 68.64999999999989
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 237,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 241,
+          "rerolls": 256,
+          "returns": 220
+        },
+        "conservador": {
+          "wins": 249,
+          "rerolls": 181,
+          "returns": 73
+        },
+        "observado": {
+          "wins": 249,
+          "rerolls": 178,
+          "returns": 75
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 0,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210000,
+        210127
+      ],
+      "test_seeds": [
+        220000,
+        220127
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 0,
+      "regime": {
+        "neutral": 0.6,
+        "return_damage": 0.4
+      },
+      "parameters": {
+        "neutral": 0.5999999999999992,
+        "return_damage": 0.4135558813578438
+      },
+      "calibration": {
+        "neutral": {
+          "count": 401,
+          "observed": 285,
+          "expected": 111.00000000000065
+        },
+        "damage": {
+          "count": 512,
+          "observed": 252,
+          "expected": 68.64999999999989
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 237,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 223,
+          "rerolls": 257,
+          "returns": 223
+        },
+        "conservador": {
+          "wins": 240,
+          "rerolls": 182,
+          "returns": 74
+        },
+        "observado": {
+          "wins": 245,
+          "rerolls": 119,
+          "returns": 9
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 2,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 3,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 3,
+          "only_fixed": 3
+        },
+        "retorno_arriscado": {
+          "only_observed": 0,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210000,
+        210127
+      ],
+      "test_seeds": [
+        220000,
+        220127
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 0,
+      "regime": {
+        "neutral": 0.8,
+        "return_damage": 0.75
+      },
+      "parameters": {
+        "neutral": 0.8241379310344824,
+        "return_damage": 0.7564001353332582
+      },
+      "calibration": {
+        "neutral": {
+          "count": 401,
+          "observed": 350,
+          "expected": 111.00000000000065
+        },
+        "damage": {
+          "count": 512,
+          "observed": 404,
+          "expected": 68.64999999999989
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 237,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 208,
+          "rerolls": 259,
+          "returns": 224
+        },
+        "conservador": {
+          "wins": 231,
+          "rerolls": 181,
+          "returns": 74
+        },
+        "observado": {
+          "wins": 242,
+          "rerolls": 104,
+          "returns": 0
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 2,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 4,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 5,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 0,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210000,
+        210127
+      ],
+      "test_seeds": [
+        220000,
+        220127
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 1,
+      "regime": {
+        "neutral": 0,
+        "return_damage": 0
+      },
+      "parameters": {
+        "neutral": 0.0006706908115336531,
+        "return_damage": 0.015419760137064822
+      },
+      "calibration": {
+        "neutral": {
+          "count": 411,
+          "observed": 113,
+          "expected": 112.80000000000067
+        },
+        "damage": {
+          "count": 512,
+          "observed": 81,
+          "expected": 74.24999999999987
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 238,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 267,
+          "rerolls": 264,
+          "returns": 218
+        },
+        "conservador": {
+          "wins": 265,
+          "rerolls": 190,
+          "returns": 63
+        },
+        "observado": {
+          "wins": 267,
+          "rerolls": 263,
+          "returns": 194
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 1,
+          "only_fixed": 1
+        },
+        "recarga": {
+          "only_observed": 2,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 1,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 0,
+          "only_fixed": 1
+        }
+      },
+      "train_seeds": [
+        210128,
+        210255
+      ],
+      "test_seeds": [
+        220128,
+        220255
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 1,
+      "regime": {
+        "neutral": 0.3,
+        "return_damage": 0.2
+      },
+      "parameters": {
+        "neutral": 0.3024815560026812,
+        "return_damage": 0.20045688178183918
+      },
+      "calibration": {
+        "neutral": {
+          "count": 411,
+          "observed": 203,
+          "expected": 112.80000000000067
+        },
+        "damage": {
+          "count": 512,
+          "observed": 162,
+          "expected": 74.24999999999987
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 238,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 246,
+          "rerolls": 269,
+          "returns": 222
+        },
+        "conservador": {
+          "wins": 257,
+          "rerolls": 190,
+          "returns": 66
+        },
+        "observado": {
+          "wins": 257,
+          "rerolls": 190,
+          "returns": 68
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 0,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210128,
+        210255
+      ],
+      "test_seeds": [
+        220128,
+        220255
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 1,
+      "regime": {
+        "neutral": 0.6,
+        "return_damage": 0.4
+      },
+      "parameters": {
+        "neutral": 0.574111334674714,
+        "return_damage": 0.3649343232438608
+      },
+      "calibration": {
+        "neutral": {
+          "count": 411,
+          "observed": 284,
+          "expected": 112.80000000000067
+        },
+        "damage": {
+          "count": 512,
+          "observed": 234,
+          "expected": 74.24999999999987
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 238,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 229,
+          "rerolls": 271,
+          "returns": 224
+        },
+        "conservador": {
+          "wins": 242,
+          "rerolls": 189,
+          "returns": 68
+        },
+        "observado": {
+          "wins": 242,
+          "rerolls": 125,
+          "returns": 15
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 0,
+          "only_fixed": 1
+        },
+        "recarga": {
+          "only_observed": 1,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 1,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 0,
+          "only_fixed": 1
+        }
+      },
+      "train_seeds": [
+        210128,
+        210255
+      ],
+      "test_seeds": [
+        220128,
+        220255
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 1,
+      "regime": {
+        "neutral": 0.8,
+        "return_damage": 0.75
+      },
+      "parameters": {
+        "neutral": 0.7786720321931584,
+        "return_damage": 0.712164477441462
+      },
+      "calibration": {
+        "neutral": {
+          "count": 411,
+          "observed": 345,
+          "expected": 112.80000000000067
+        },
+        "damage": {
+          "count": 512,
+          "observed": 386,
+          "expected": 74.24999999999987
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 238,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 213,
+          "rerolls": 277,
+          "returns": 225
+        },
+        "conservador": {
+          "wins": 235,
+          "rerolls": 189,
+          "returns": 69
+        },
+        "observado": {
+          "wins": 242,
+          "rerolls": 110,
+          "returns": 0
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 4,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 2,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 1,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210128,
+        210255
+      ],
+      "test_seeds": [
+        220128,
+        220255
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 2,
+      "regime": {
+        "neutral": 0,
+        "return_damage": 0
+      },
+      "parameters": {
+        "neutral": 0.0,
+        "return_damage": 0.0
+      },
+      "calibration": {
+        "neutral": {
+          "count": 423,
+          "observed": 113,
+          "expected": 120.00000000000077
+        },
+        "damage": {
+          "count": 512,
+          "observed": 58,
+          "expected": 65.6999999999999
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 226,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 257,
+          "rerolls": 281,
+          "returns": 218
+        },
+        "conservador": {
+          "wins": 254,
+          "rerolls": 204,
+          "returns": 66
+        },
+        "observado": {
+          "wins": 257,
+          "rerolls": 281,
+          "returns": 218
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 2,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 1,
+          "only_fixed": 1
+        },
+        "troca_ativa": {
+          "only_observed": 3,
+          "only_fixed": 1
+        },
+        "retorno_arriscado": {
+          "only_observed": 0,
+          "only_fixed": 1
+        }
+      },
+      "train_seeds": [
+        210256,
+        210383
+      ],
+      "test_seeds": [
+        220256,
+        220383
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 2,
+      "regime": {
+        "neutral": 0.3,
+        "return_damage": 0.2
+      },
+      "parameters": {
+        "neutral": 0.3003300330032986,
+        "return_damage": 0.15303607438942435
+      },
+      "calibration": {
+        "neutral": {
+          "count": 423,
+          "observed": 211,
+          "expected": 120.00000000000077
+        },
+        "damage": {
+          "count": 512,
+          "observed": 134,
+          "expected": 65.6999999999999
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 226,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 236,
+          "rerolls": 280,
+          "returns": 219
+        },
+        "conservador": {
+          "wins": 240,
+          "rerolls": 203,
+          "returns": 66
+        },
+        "observado": {
+          "wins": 240,
+          "rerolls": 227,
+          "returns": 112
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 0,
+          "only_fixed": 1
+        },
+        "troca_ativa": {
+          "only_observed": 1,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 0,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210256,
+        210383
+      ],
+      "test_seeds": [
+        220256,
+        220383
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 2,
+      "regime": {
+        "neutral": 0.6,
+        "return_damage": 0.4
+      },
+      "parameters": {
+        "neutral": 0.6303630363036294,
+        "return_damage": 0.34797221599820766
+      },
+      "calibration": {
+        "neutral": {
+          "count": 423,
+          "observed": 311,
+          "expected": 120.00000000000077
+        },
+        "damage": {
+          "count": 512,
+          "observed": 221,
+          "expected": 65.6999999999999
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 226,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 217,
+          "rerolls": 283,
+          "returns": 219
+        },
+        "conservador": {
+          "wins": 228,
+          "rerolls": 202,
+          "returns": 66
+        },
+        "observado": {
+          "wins": 233,
+          "rerolls": 136,
+          "returns": 19
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 2,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 1,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 1,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 1,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210256,
+        210383
+      ],
+      "test_seeds": [
+        220256,
+        220383
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 2,
+      "regime": {
+        "neutral": 0.8,
+        "return_damage": 0.75
+      },
+      "parameters": {
+        "neutral": 0.8448844884488446,
+        "return_damage": 0.7131974008514452
+      },
+      "calibration": {
+        "neutral": {
+          "count": 423,
+          "observed": 376,
+          "expected": 120.00000000000077
+        },
+        "damage": {
+          "count": 512,
+          "observed": 384,
+          "expected": 65.6999999999999
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 226,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 202,
+          "rerolls": 287,
+          "returns": 221
+        },
+        "conservador": {
+          "wins": 221,
+          "rerolls": 202,
+          "returns": 67
+        },
+        "observado": {
+          "wins": 229,
+          "rerolls": 120,
+          "returns": 0
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 2,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 2,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 3,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 1,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210256,
+        210383
+      ],
+      "test_seeds": [
+        220256,
+        220383
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 3,
+      "regime": {
+        "neutral": 0,
+        "return_damage": 0
+      },
+      "parameters": {
+        "neutral": 0.0,
+        "return_damage": 0.0
+      },
+      "calibration": {
+        "neutral": {
+          "count": 406,
+          "observed": 109,
+          "expected": 113.40000000000065
+        },
+        "damage": {
+          "count": 512,
+          "observed": 65,
+          "expected": 65.19999999999992
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 224,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 256,
+          "rerolls": 261,
+          "returns": 217
+        },
+        "conservador": {
+          "wins": 247,
+          "rerolls": 190,
+          "returns": 70
+        },
+        "observado": {
+          "wins": 256,
+          "rerolls": 261,
+          "returns": 217
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 3,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 2,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 3,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 2,
+          "only_fixed": 1
+        }
+      },
+      "train_seeds": [
+        210384,
+        210511
+      ],
+      "test_seeds": [
+        220384,
+        220511
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 3,
+      "regime": {
+        "neutral": 0.3,
+        "return_damage": 0.2
+      },
+      "parameters": {
+        "neutral": 0.330143540669855,
+        "return_damage": 0.1987466427931962
+      },
+      "calibration": {
+        "neutral": {
+          "count": 406,
+          "observed": 210,
+          "expected": 113.40000000000065
+        },
+        "damage": {
+          "count": 512,
+          "observed": 154,
+          "expected": 65.19999999999992
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 224,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 243,
+          "rerolls": 262,
+          "returns": 219
+        },
+        "conservador": {
+          "wins": 241,
+          "rerolls": 190,
+          "returns": 71
+        },
+        "observado": {
+          "wins": 240,
+          "rerolls": 187,
+          "returns": 69
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 0,
+          "only_fixed": 1
+        }
+      },
+      "train_seeds": [
+        210384,
+        210511
+      ],
+      "test_seeds": [
+        220384,
+        220511
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 3,
+      "regime": {
+        "neutral": 0.6,
+        "return_damage": 0.4
+      },
+      "parameters": {
+        "neutral": 0.59671907040328,
+        "return_damage": 0.4001790510295435
+      },
+      "calibration": {
+        "neutral": {
+          "count": 406,
+          "observed": 288,
+          "expected": 113.40000000000065
+        },
+        "damage": {
+          "count": 512,
+          "observed": 244,
+          "expected": 65.19999999999992
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 224,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 219,
+          "rerolls": 265,
+          "returns": 223
+        },
+        "conservador": {
+          "wins": 229,
+          "rerolls": 190,
+          "returns": 74
+        },
+        "observado": {
+          "wins": 229,
+          "rerolls": 130,
+          "returns": 19
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 1,
+          "only_fixed": 1
+        },
+        "recarga": {
+          "only_observed": 1,
+          "only_fixed": 1
+        },
+        "troca_ativa": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 1,
+          "only_fixed": 1
+        }
+      },
+      "train_seeds": [
+        210384,
+        210511
+      ],
+      "test_seeds": [
+        220384,
+        220511
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 3,
+      "regime": {
+        "neutral": 0.8,
+        "return_damage": 0.75
+      },
+      "parameters": {
+        "neutral": 0.8154477101845519,
+        "return_damage": 0.7493285586392122
+      },
+      "calibration": {
+        "neutral": {
+          "count": 406,
+          "observed": 352,
+          "expected": 113.40000000000065
+        },
+        "damage": {
+          "count": 512,
+          "observed": 400,
+          "expected": 65.19999999999992
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 224,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 203,
+          "rerolls": 270,
+          "returns": 226
+        },
+        "conservador": {
+          "wins": 222,
+          "rerolls": 190,
+          "returns": 76
+        },
+        "observado": {
+          "wins": 226,
+          "rerolls": 105,
+          "returns": 0
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 1,
+          "only_fixed": 1
+        },
+        "recarga": {
+          "only_observed": 2,
+          "only_fixed": 1
+        },
+        "troca_ativa": {
+          "only_observed": 1,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 2,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210384,
+        210511
+      ],
+      "test_seeds": [
+        220384,
+        220511
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 4,
+      "regime": {
+        "neutral": 0,
+        "return_damage": 0
+      },
+      "parameters": {
+        "neutral": 0.032821229050277234,
+        "return_damage": 0.0
+      },
+      "calibration": {
+        "neutral": {
+          "count": 397,
+          "observed": 120,
+          "expected": 110.60000000000062
+        },
+        "damage": {
+          "count": 512,
+          "observed": 69,
+          "expected": 69.19999999999989
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 238,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 269,
+          "rerolls": 251,
+          "returns": 224
+        },
+        "conservador": {
+          "wins": 262,
+          "rerolls": 176,
+          "returns": 63
+        },
+        "observado": {
+          "wins": 269,
+          "rerolls": 243,
+          "returns": 220
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 2,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 1,
+          "only_fixed": 2
+        },
+        "troca_ativa": {
+          "only_observed": 3,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 3,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210512,
+        210639
+      ],
+      "test_seeds": [
+        220512,
+        220639
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 4,
+      "regime": {
+        "neutral": 0.3,
+        "return_damage": 0.2
+      },
+      "parameters": {
+        "neutral": 0.29818435754189787,
+        "return_damage": 0.2028003613369469
+      },
+      "calibration": {
+        "neutral": {
+          "count": 397,
+          "observed": 196,
+          "expected": 110.60000000000062
+        },
+        "damage": {
+          "count": 512,
+          "observed": 159,
+          "expected": 69.19999999999989
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 238,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 247,
+          "rerolls": 258,
+          "returns": 225
+        },
+        "conservador": {
+          "wins": 254,
+          "rerolls": 176,
+          "returns": 64
+        },
+        "observado": {
+          "wins": 254,
+          "rerolls": 177,
+          "returns": 65
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 0,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210512,
+        210639
+      ],
+      "test_seeds": [
+        220512,
+        220639
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 4,
+      "regime": {
+        "neutral": 0.6,
+        "return_damage": 0.4
+      },
+      "parameters": {
+        "neutral": 0.6124301675977645,
+        "return_damage": 0.39927732610659455
+      },
+      "calibration": {
+        "neutral": {
+          "count": 397,
+          "observed": 286,
+          "expected": 110.60000000000062
+        },
+        "damage": {
+          "count": 512,
+          "observed": 246,
+          "expected": 69.19999999999989
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 238,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 224,
+          "rerolls": 260,
+          "returns": 226
+        },
+        "conservador": {
+          "wins": 239,
+          "rerolls": 176,
+          "returns": 65
+        },
+        "observado": {
+          "wins": 242,
+          "rerolls": 105,
+          "returns": 8
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 2,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 1,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 1,
+          "only_fixed": 1
+        },
+        "retorno_arriscado": {
+          "only_observed": 1,
+          "only_fixed": 1
+        }
+      },
+      "train_seeds": [
+        210512,
+        210639
+      ],
+      "test_seeds": [
+        220512,
+        220639
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 4,
+      "regime": {
+        "neutral": 0.8,
+        "return_damage": 0.75
+      },
+      "parameters": {
+        "neutral": 0.81145251396648,
+        "return_damage": 0.7335140018066848
+      },
+      "calibration": {
+        "neutral": {
+          "count": 397,
+          "observed": 343,
+          "expected": 110.60000000000062
+        },
+        "damage": {
+          "count": 512,
+          "observed": 394,
+          "expected": 69.19999999999989
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 238,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 204,
+          "rerolls": 262,
+          "returns": 229
+        },
+        "conservador": {
+          "wins": 232,
+          "rerolls": 176,
+          "returns": 67
+        },
+        "observado": {
+          "wins": 240,
+          "rerolls": 98,
+          "returns": 0
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 2,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 3,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 2,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 1,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210512,
+        210639
+      ],
+      "test_seeds": [
+        220512,
+        220639
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 5,
+      "regime": {
+        "neutral": 0,
+        "return_damage": 0
+      },
+      "parameters": {
+        "neutral": 0.04276985743380631,
+        "return_damage": 0.0
+      },
+      "calibration": {
+        "neutral": {
+          "count": 408,
+          "observed": 126,
+          "expected": 113.40000000000069
+        },
+        "damage": {
+          "count": 512,
+          "observed": 68,
+          "expected": 68.2999999999999
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 246,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 284,
+          "rerolls": 247,
+          "returns": 219
+        },
+        "conservador": {
+          "wins": 277,
+          "rerolls": 182,
+          "returns": 66
+        },
+        "observado": {
+          "wins": 284,
+          "rerolls": 244,
+          "returns": 214
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 2,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 4,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 1,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210640,
+        210767
+      ],
+      "test_seeds": [
+        220640,
+        220767
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 5,
+      "regime": {
+        "neutral": 0.3,
+        "return_damage": 0.2
+      },
+      "parameters": {
+        "neutral": 0.32790224032586396,
+        "return_damage": 0.21117872436330873
+      },
+      "calibration": {
+        "neutral": {
+          "count": 408,
+          "observed": 210,
+          "expected": 113.40000000000069
+        },
+        "damage": {
+          "count": 512,
+          "observed": 162,
+          "expected": 68.2999999999999
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 246,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 257,
+          "rerolls": 249,
+          "returns": 220
+        },
+        "conservador": {
+          "wins": 262,
+          "rerolls": 182,
+          "returns": 67
+        },
+        "observado": {
+          "wins": 262,
+          "rerolls": 180,
+          "returns": 66
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 0,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210640,
+        210767
+      ],
+      "test_seeds": [
+        220640,
+        220767
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 5,
+      "regime": {
+        "neutral": 0.6,
+        "return_damage": 0.4
+      },
+      "parameters": {
+        "neutral": 0.6198234894772563,
+        "return_damage": 0.4095109308091054
+      },
+      "calibration": {
+        "neutral": {
+          "count": 408,
+          "observed": 296,
+          "expected": 113.40000000000069
+        },
+        "damage": {
+          "count": 512,
+          "observed": 250,
+          "expected": 68.2999999999999
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 246,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 240,
+          "rerolls": 252,
+          "returns": 222
+        },
+        "conservador": {
+          "wins": 253,
+          "rerolls": 182,
+          "returns": 69
+        },
+        "observado": {
+          "wins": 255,
+          "rerolls": 125,
+          "returns": 10
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 1,
+          "only_fixed": 2
+        },
+        "recarga": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 4,
+          "only_fixed": 1
+        },
+        "retorno_arriscado": {
+          "only_observed": 0,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210640,
+        210767
+      ],
+      "test_seeds": [
+        220640,
+        220767
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 5,
+      "regime": {
+        "neutral": 0.8,
+        "return_damage": 0.75
+      },
+      "parameters": {
+        "neutral": 0.7827562797012892,
+        "return_damage": 0.7633536173089926
+      },
+      "calibration": {
+        "neutral": {
+          "count": 408,
+          "observed": 344,
+          "expected": 113.40000000000069
+        },
+        "damage": {
+          "count": 512,
+          "observed": 407,
+          "expected": 68.2999999999999
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 246,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 212,
+          "rerolls": 258,
+          "returns": 222
+        },
+        "conservador": {
+          "wins": 239,
+          "rerolls": 181,
+          "returns": 69
+        },
+        "observado": {
+          "wins": 251,
+          "rerolls": 116,
+          "returns": 0
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 1,
+          "only_fixed": 1
+        },
+        "recarga": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 11,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 1,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210640,
+        210767
+      ],
+      "test_seeds": [
+        220640,
+        220767
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 6,
+      "regime": {
+        "neutral": 0,
+        "return_damage": 0
+      },
+      "parameters": {
+        "neutral": 0.046008119079835395,
+        "return_damage": 0.00856241550247881
+      },
+      "calibration": {
+        "neutral": {
+          "count": 413,
+          "observed": 131,
+          "expected": 117.40000000000069
+        },
+        "damage": {
+          "count": 512,
+          "observed": 72,
+          "expected": 68.1999999999999
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 245,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 269,
+          "rerolls": 262,
+          "returns": 219
+        },
+        "conservador": {
+          "wins": 264,
+          "rerolls": 184,
+          "returns": 63
+        },
+        "observado": {
+          "wins": 269,
+          "rerolls": 257,
+          "returns": 196
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 1,
+          "only_fixed": 3
+        },
+        "recarga": {
+          "only_observed": 2,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 4,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 1,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210768,
+        210895
+      ],
+      "test_seeds": [
+        220768,
+        220895
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 6,
+      "regime": {
+        "neutral": 0.3,
+        "return_damage": 0.2
+      },
+      "parameters": {
+        "neutral": 0.29634641407307005,
+        "return_damage": 0.17305092383956758
+      },
+      "calibration": {
+        "neutral": {
+          "count": 413,
+          "observed": 205,
+          "expected": 117.40000000000069
+        },
+        "damage": {
+          "count": 512,
+          "observed": 145,
+          "expected": 68.1999999999999
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 245,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 248,
+          "rerolls": 261,
+          "returns": 224
+        },
+        "conservador": {
+          "wins": 254,
+          "rerolls": 181,
+          "returns": 66
+        },
+        "observado": {
+          "wins": 255,
+          "rerolls": 191,
+          "returns": 84
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 1,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 0,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210768,
+        210895
+      ],
+      "test_seeds": [
+        220768,
+        220895
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 6,
+      "regime": {
+        "neutral": 0.6,
+        "return_damage": 0.4
+      },
+      "parameters": {
+        "neutral": 0.5771312584573738,
+        "return_damage": 0.34880576836412813
+      },
+      "calibration": {
+        "neutral": {
+          "count": 413,
+          "observed": 288,
+          "expected": 117.40000000000069
+        },
+        "damage": {
+          "count": 512,
+          "observed": 223,
+          "expected": 68.1999999999999
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 245,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 224,
+          "rerolls": 265,
+          "returns": 226
+        },
+        "conservador": {
+          "wins": 242,
+          "rerolls": 181,
+          "returns": 66
+        },
+        "observado": {
+          "wins": 246,
+          "rerolls": 125,
+          "returns": 18
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 1,
+          "only_fixed": 1
+        },
+        "recarga": {
+          "only_observed": 1,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 6,
+          "only_fixed": 2
+        },
+        "retorno_arriscado": {
+          "only_observed": 0,
+          "only_fixed": 1
+        }
+      },
+      "train_seeds": [
+        210768,
+        210895
+      ],
+      "test_seeds": [
+        220768,
+        220895
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 6,
+      "regime": {
+        "neutral": 0.8,
+        "return_damage": 0.75
+      },
+      "parameters": {
+        "neutral": 0.7631935047361292,
+        "return_damage": 0.7408742676881479
+      },
+      "calibration": {
+        "neutral": {
+          "count": 413,
+          "observed": 343,
+          "expected": 117.40000000000069
+        },
+        "damage": {
+          "count": 512,
+          "observed": 397,
+          "expected": 68.1999999999999
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 245,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 206,
+          "rerolls": 270,
+          "returns": 227
+        },
+        "conservador": {
+          "wins": 235,
+          "rerolls": 181,
+          "returns": 67
+        },
+        "observado": {
+          "wins": 247,
+          "rerolls": 107,
+          "returns": 0
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 1,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 3,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 7,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 1,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210768,
+        210895
+      ],
+      "test_seeds": [
+        220768,
+        220895
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 7,
+      "regime": {
+        "neutral": 0,
+        "return_damage": 0
+      },
+      "parameters": {
+        "neutral": 0.0,
+        "return_damage": 0.0
+      },
+      "calibration": {
+        "neutral": {
+          "count": 413,
+          "observed": 104,
+          "expected": 117.6000000000007
+        },
+        "damage": {
+          "count": 512,
+          "observed": 72,
+          "expected": 72.84999999999987
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 281,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 305,
+          "rerolls": 261,
+          "returns": 226
+        },
+        "conservador": {
+          "wins": 300,
+          "rerolls": 188,
+          "returns": 66
+        },
+        "observado": {
+          "wins": 305,
+          "rerolls": 261,
+          "returns": 226
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 2,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 1,
+          "only_fixed": 1
+        },
+        "troca_ativa": {
+          "only_observed": 3,
+          "only_fixed": 1
+        },
+        "retorno_arriscado": {
+          "only_observed": 1,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210896,
+        211023
+      ],
+      "test_seeds": [
+        220896,
+        221023
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 7,
+      "regime": {
+        "neutral": 0.3,
+        "return_damage": 0.2
+      },
+      "parameters": {
+        "neutral": 0.29587000677047903,
+        "return_damage": 0.2030058066719802
+      },
+      "calibration": {
+        "neutral": {
+          "count": 413,
+          "observed": 205,
+          "expected": 117.6000000000007
+        },
+        "damage": {
+          "count": 512,
+          "observed": 162,
+          "expected": 72.84999999999987
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 281,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 285,
+          "rerolls": 261,
+          "returns": 228
+        },
+        "conservador": {
+          "wins": 291,
+          "rerolls": 187,
+          "returns": 67
+        },
+        "observado": {
+          "wins": 291,
+          "rerolls": 187,
+          "returns": 68
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 0,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 0,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210896,
+        211023
+      ],
+      "test_seeds": [
+        220896,
+        221023
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 7,
+      "regime": {
+        "neutral": 0.6,
+        "return_damage": 0.4
+      },
+      "parameters": {
+        "neutral": 0.6005416384563295,
+        "return_damage": 0.4170556757372198
+      },
+      "calibration": {
+        "neutral": {
+          "count": 413,
+          "observed": 295,
+          "expected": 117.6000000000007
+        },
+        "damage": {
+          "count": 512,
+          "observed": 256,
+          "expected": 72.84999999999987
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 281,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 259,
+          "rerolls": 264,
+          "returns": 232
+        },
+        "conservador": {
+          "wins": 280,
+          "rerolls": 187,
+          "returns": 68
+        },
+        "observado": {
+          "wins": 287,
+          "rerolls": 130,
+          "returns": 11
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 2,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 1,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 6,
+          "only_fixed": 2
+        },
+        "retorno_arriscado": {
+          "only_observed": 0,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210896,
+        211023
+      ],
+      "test_seeds": [
+        220896,
+        221023
+      ],
+      "pairs": 512
+    },
+    {
+      "block": 7,
+      "regime": {
+        "neutral": 0.8,
+        "return_damage": 0.75
+      },
+      "parameters": {
+        "neutral": 0.7935003385240347,
+        "return_damage": 0.7586246157349426
+      },
+      "calibration": {
+        "neutral": {
+          "count": 413,
+          "observed": 352,
+          "expected": 117.6000000000007
+        },
+        "damage": {
+          "count": 512,
+          "observed": 406,
+          "expected": 72.84999999999987
+        }
+      },
+      "totals": {
+        "pegar": {
+          "wins": 281,
+          "rerolls": 0,
+          "returns": 0
+        },
+        "original": {
+          "wins": 236,
+          "rerolls": 265,
+          "returns": 232
+        },
+        "conservador": {
+          "wins": 273,
+          "rerolls": 184,
+          "returns": 68
+        },
+        "observado": {
+          "wins": 285,
+          "rerolls": 120,
+          "returns": 0
+        }
+      },
+      "discordant": {
+        "sinergia": {
+          "only_observed": 2,
+          "only_fixed": 0
+        },
+        "recarga": {
+          "only_observed": 3,
+          "only_fixed": 0
+        },
+        "troca_ativa": {
+          "only_observed": 6,
+          "only_fixed": 0
+        },
+        "retorno_arriscado": {
+          "only_observed": 1,
+          "only_fixed": 0
+        }
+      },
+      "train_seeds": [
+        210896,
+        211023
+      ],
+      "test_seeds": [
+        220896,
+        221023
+      ],
+      "pairs": 512
+    }
+  ]
+}
