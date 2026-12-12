@@ -51,8 +51,11 @@ class CaptureTests(unittest.TestCase):
         for folder in batches:
             folder.mkdir(exist_ok=True)
             (folder / "live.json").write_text(manifest, encoding="utf-8")
-        for phase in ("manifest", "partial", "one_log", "both_logs"):
+        for phase in ("manifest", "partial", "one_log", "both_logs", "all_logs"):
             for folder in batches:
+                if phase == "all_logs":
+                    active = event("RUN", "start", run_id="C", seed="EFGH", combat_policy="v3")
+                    (folder / "C.log").write_text(active, encoding="utf-8")
                 if phase == "partial":
                     (folder / "A.log").write_text('ISAAC_RUN {"event":', encoding="utf-8")
                 if phase in ("one_log", "both_logs"):

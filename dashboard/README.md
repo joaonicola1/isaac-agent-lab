@@ -47,7 +47,7 @@ Quando houver partidas simultâneas, `/api/runs` informa cada fonte em `videos`,
 - Um log avulso pode ter o vizinho `<arquivo>.log.live.json` com `state: "running"` e `heartbeat_utc` em ISO 8601. Estados ativos expiram após 45 segundos sem atualização.
 - Um par exige exatamente dois resultados encerrados sob políticas distintas, mesma seed e mesmo lote, com `pair_id` explícito ou identificado pelo `plan.json` histórico. Nenhum par é inferido pela seed em lotes comuns.
 
-As aquisições vêm de aumentos de inventário em `ISAAC_AUDIT item_change`. O dano é perda acumulada registrada em meios corações, que pode incluir gasto de vida. O painel mostra tempo de parede quando o manifesto o fornece. Capturas antigas usam uma estimativa de 30 ticks por segundo. Os lotes de baús, placa e correção de exploração ficam na aba de diagnósticos e fora da soma de partidas encerradas.
+As aquisições vêm de aumentos de inventário em `ISAAC_AUDIT item_change`. O dano é perda acumulada registrada em meios corações, que pode incluir gasto de vida. O painel mostra tempo de parede quando o manifesto o fornece. Capturas antigas usam uma estimativa de 30 ticks por segundo. O nome da pasta determina o escopo de todo o lote. Se contiver `baus-controlados`, `placa`, `correcao-exploracao` ou `detour-ab`, as tentativas ficam em **Diagnósticos**, inclusive quando aparecem apenas no manifesto ou o log ainda está sendo gravado. As métricas de partidas e os pares válidos excluem esses registros. Use uma pasta separada para cada escopo.
 
 ```powershell
 python -m unittest discover -s dashboard -v

@@ -267,7 +267,7 @@ def apply_snapshot(rows, snapshot, batch, now):
             continue
         row = matches[0] if matches else {
             "key": f"{batch}/manifest/{identifier}", "file": filename, "batch": batch,
-            "status": "incomplete", "terminal": False, "scope": "run", "items": [], "timeline": [],
+            "status": "incomplete", "terminal": False, "items": [], "timeline": [],
         }
         if not matches:
             rows.append(row)
@@ -363,7 +363,7 @@ def capture_data(root, now):
                 issues += 1
                 continue
             for idx, row in enumerate(attempts, 1):
-                row.update(key=f"{batch}/{path.name}/{idx}", batch=batch, file=path.name, scope=scope)
+                row.update(key=f"{batch}/{path.name}/{idx}", batch=batch, file=path.name)
                 if side and idx == len(attempts) and not row["terminal"]:
                     row["status"] = live_state(text(side.get("state")), side.get("heartbeat_utc"), now)
                     row["pair"] = text(side.get("pair_id"))
@@ -376,7 +376,9 @@ def capture_data(root, now):
                 callback(read_json(directory / filename, root))
             except (OSError, ValueError):
                 issues += 1
+        # Scope belongs to the batch, including attempts known only from live.json.
         for row in batch_rows:
+            row["scope"] = scope
             replay = replay_file(root, batch, row.get("id"))
             if replay:
                 row["replay"] = f"/api/replay/{batch}/{row['id']}"
