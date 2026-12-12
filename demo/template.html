@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Isaac Agent Lab · Quatro Horfs</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#200f1d;--paper:#ffefda;--gold:#ffda79;--red:#ff9286;--mint:#82eacb}
+body{margin:0;color:var(--paper);font:16px/1.45 "Segoe UI",Arial,sans-serif;background:repeating-conic-gradient(#271b2b 0 25%,#2d1f30 0 50%) 0 0/48px 48px}
+main{width:min(1120px,95%);margin:34px auto}
+h1,h2,p{margin:0}
+h1,.brand{font-family:"Arial Black","Segoe UI",sans-serif;font-weight:950;color:var(--gold);letter-spacing:-.05em;text-shadow:0 4px #802e40}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.14;margin:5px 0 12px}
+header,.bar,.row,.keys,.caption,.strip,.logo{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row,.caption{justify-content:space-between}
+.logo,.tag,.caption, .keys,output{font-family:Consolas,monospace;font-size:14px}
+.logo,.tag{font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--gold)}
+.logo svg{width:27px;height:31px}
+.panel,article,.cover{border:3px solid var(--ink);border-radius:16px;box-shadow:0 5px 0 #160d18,inset 0 0 0 2px #a06154;background:#402836}
+.panel{padding:20px;margin:22px 0}
+.bar{margin-top:10px;gap:7px}
+button{font:700 16px "Segoe UI",sans-serif;cursor:pointer;background:#5e3b4b;color:var(--paper);box-shadow:inset 0 2px #875267,0 3px var(--ink);border:2px solid var(--ink);border-radius:8px;padding:9px 13px}
+button:hover{background:#754658}
+button:focus-visible,input:focus-visible{outline:3px solid white;outline-offset:3px}
+button[aria-pressed=true],#all{background:var(--gold);color:#3d1925;box-shadow:inset 0 -3px #e29950,0 3px var(--ink)}
+.bar button{flex:1;padding:8px 3px;min-width:36px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+article{--tone:var(--red);padding:19px;background:#382331}
+article:nth-child(2){--tone:var(--mint)}
+h2{font-size:22px;letter-spacing:-.03em}
+.score{font:bold 22px Consolas,monospace;color:var(--tone)}
+.map{display:block;border:2px solid #160e19;background:#241725;border-radius:9px;width:100%;margin:14px 0 10px}
+.caption{color:#f0c7ac;gap:5px}
+.caption strong{color:var(--tone)}
+.strip{margin-top:16px;padding-top:13px;border-top:1px solid #704655;justify-content:space-between}
+.strip b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+small{font-size:13px;color:#e6bda9}
+.keys{margin:19px 0;justify-content:center;gap:18px}
+.keys span:first-child{color:var(--gold)}
+.keys span:nth-child(2){color:#f48396}
+.keys span:last-child{color:#8ed7ff}
+.timeline{display:flex;align-items:center;gap:16px;margin-top:14px}
+input{width:100%;min-width:0;accent-color:var(--gold);cursor:pointer}
+#all{white-space:nowrap;font-size:14px}
+footer{color:#edd9d1;max-width:90ch;margin:24px auto;font-size:15px}
+footer p+p{margin-top:10px}
+.cover{display:none}
+#capa:target{width:1552px;height:542px;margin:22px 24px;display:grid;grid-template-columns:46% 54%;align-items:center;padding:20px 34px;background:linear-gradient(125deg,#38202f,#472739);box-shadow:inset 0 0 0 5px #ffc982,inset 0 0 0 16px #a35444,inset 0 0 0 20px #371527,0 9px #170c16}
+#capa:target ~ main{display:none}
+body:has(:target){background:repeating-conic-gradient(#753146 0 25%,#622b40 0 50%) 0 0/48px 48px}
+.brand{font-size:76px;line-height:1.16;margin:24px 0 30px;-webkit-text-stroke:6px #2b0f20;paint-order:stroke fill;text-shadow:0 8px #a33f49}
+.copy{padding-left:28px}
+.copy .logo{font:italic 900 33px "Segoe UI",sans-serif;color:#fff1d6;text-transform:none;letter-spacing:-.03em}
+.copy .logo svg{width:48px;height:56px}
+.copy p{font-size:33px;font-weight:700;line-height:1.3}
+.chips{display:flex;gap:16px;margin-top:34px}
+.chips b{font-size:23px;padding:7px 18px 10px;background:linear-gradient(#ae5669,#782d4d);border:3px solid #220f21;border-radius:10px;box-shadow:inset 0 0 0 2px #ec9a88,0 4px #210b19}
+#capa article{width:752px;padding:16px 24px;--tone:var(--mint);justify-self:end;border:4px solid #200d1a;box-shadow:inset 0 0 0 3px #dd945c,0 7px #240d1c;background:#392131}
+#capa .map{margin:9px 0;height:350px}
+#capa h2,#capa .score{font-size:29px}
+#capa .caption{font-size:21px}
+#capa .strip{display:none}
+@media(max-width:800px){
+main{margin:20px auto}.cards{grid-template-columns:1fr}.bar{display:grid;grid-template-columns:repeat(6,1fr)}.panel,article{padding:14px}
+.keys{gap:10px;font-size:12px}h2,.score{font-size:18px}.caption{font-size:12px}.strip b{font-size:18px}.strip{gap:6px}small{font-size:12px}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="drop" viewBox="0 0 16 18">
+<path fill="#200e1a" d="M7 0h2v2h2v3h2v2h2v3h1v5h-2v2h-3v1H5v-1H2v-2H0v-5h1V7h2V5h2V2h2z"/>
+<path fill="#5892d3" d="M7 3h2v2h2v2h2v3h1v4h-2v1H4v-1H2v-4h1V7h2V5h2z"/>
+<path fill="#96dcfa" d="M7 3h2v2h2v2h1v5h-2v1H3V9h1V7h1V5h2z"/>
+<path fill="#fff" d="M6 6h2v2H6v3H4V8h2z"/>
+</symbol></svg>
+<div id="capa" class="cover" aria-hidden="true">
+<div class="copy">
+<div class="logo"><svg><use href="#drop"/></svg>The Binding of Isaac</div>
+<div class="brand">Isaac Agent Lab</div>
+<p>Um agente em busca da<br>partida perfeita.</p>
+<div class="chips"><b>Combate</b><b>Rotas</b><b>Itens</b></div>
+</div>
+</div>
+<main>
+<header>
+<div class="logo"><svg aria-hidden="true"><use href="#drop"/></svg>Isaac Agent Lab</div>
+<div class="tag">Basement I · d.73 · 16YT Q0HZ</div>
+</header>
+<h1>Quatro Horfs, duas estratégias</h1>
+<p>Compare a trajetória do agente em dois lotes de 12 combates na mesma sala.</p>
+<section class="panel" aria-label="Controles da comparação">
+<div class="row"><strong>Combate em cada lote</strong><output id="readout" aria-live="polite"></output></div>
+<div class="bar" id="attempts" role="group" aria-label="Número do combate"></div>
+<div class="timeline">
+<input id="step" type="range" min="0" value="0" aria-label="Amostra da trajetória">
+<button id="all">Ver trajeto inteiro</button>
+</div>
+</section>
+<div class="cards" id="charts"></div>
+<div class="keys"><span>◆ Agente</span><span>● Inimigo</span><span>✦ Projétil hostil</span></div>
+<footer>
+<p><strong>Como ler os gráficos.</strong> Cada linha une posições observadas a cada três atualizações do jogo. Os símbolos mostram a última amostra disponível de cada combate. As rochas não aparecem no gráfico. O contador de limpezas e a mediana incluem as 12 tentativas de cada lote.</p>
+<p><strong>Limite do teste.</strong> O ciclo inclui o reinício da sala. O limite de combate era de 900 atualizações. O número seleciona a tentativa de mesma ordem em cada lote histórico. A aleatoriedade variou entre as tentativas.</p>
+</footer>
+</main>
+<template id="card">
+<article>
+<div class="row"><h2></h2><span class="score"></span></div>
+<svg class="map" viewBox="20 94 600 362" role="img">
+<g stroke="#452a3c" stroke-width="1" class="grid"></g>
+<path class="route" fill="none" stroke="var(--tone)" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+<g class="entities"></g>
+<path class="agent" d="M0 -12L12 0 0 12 -12 0Z" stroke="#29101b" stroke-width="3" fill="#ffda79"/>
+</svg>
+<div class="caption"><strong></strong><span></span></div>
+<div class="strip">
+<div><small>Combate</small><b></b></div><div><small>Reinício</small><b></b></div><div><small>Ciclo mediano</small><b></b></div>
+</div>
+</article>
+</template>
+<script>
+const data=@@DATA@@
+const byId=id=>document.getElementById(id)
+const seconds=ms=>(ms/1000).toLocaleString('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:3})+' s'
+const slider=byId('step')
+const cards=data.map((arm,i)=>{
+  const card=byId('card').content.firstElementChild.cloneNode(true)
+  card.querySelector('h2').textContent=i?'Linha de tiro':'Regra anterior'
+  card.querySelector('.score').textContent=arm.clears+'/12 limpas'
+  const grid=card.querySelector('.grid')
+  for(let x=40;x<=600;x+=40) grid.innerHTML+='<path d="M'+x+' 94v362"/>'
+  for(let y=120;y<=440;y+=40) grid.innerHTML+='<path d="M20 '+y+'h600"/>'
+  byId('charts').append(card)
+  return card
+})
+let selected=0
+function paint(card,arm,trial,index){
+  const pos=Math.min(index,trial.frames.length-1)
+  const [x,y,,enemies,shots]=trial.frames[pos]
+  const points=trial.frames.slice(0,pos+1).map(([a,b])=>a+' '+b)
+  card.querySelector('.route').setAttribute('d','M'+points.join(' L'))
+  card.querySelector('.agent').setAttribute('transform','translate('+x+' '+y+')')
+  card.querySelector('.entities').innerHTML=enemies.map(([a,b])=>
+    '<circle cx="'+a+'" cy="'+b+'" r="11" fill="#f48396" stroke="#2c1120" stroke-width="3"/>').join('')+
+    shots.map(([a,b])=>'<path transform="translate('+a+' '+b+')" d="M0 -7L3 -2 7 0 3 2 0 7 -3 2 -7 0 -3 -2Z" fill="#8ed7ff"/>').join('')
+  const label='Amostra '+(pos+1)+' de '+trial.frames.length
+  card.querySelector('.map').setAttribute('aria-label',label+'. Agente em '+x+', '+y+'. Inimigos visíveis: '+enemies.length+'. Projéteis: '+shots.length+'.')
+  card.querySelector('.caption span').textContent=label
+  card.querySelector('.caption strong').textContent=pos+1<trial.frames.length?'Em combate':
+    trial.outcome==='clear'?'Sala limpa':'Tempo esgotado'
+  card.querySelectorAll('.strip b').forEach((item,i)=>{
+    item.textContent=seconds([trial.combat,trial.cycle-trial.combat,arm.median][i])
+  })
+}
+function draw(){
+  byId('readout').textContent='Tentativa '+(selected+1)+' de 12'
+  slider.setAttribute('aria-valuetext','Amostra '+(+slider.value+1))
+  cards.forEach((card,i)=>paint(card,data[i],data[i].trials[selected],+slider.value))
+}
+function showAll(){slider.value=slider.max;draw()}
+function select(index){
+  selected=index
+  Array.from(byId('attempts').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)))
+  slider.max=Math.max(...data.map(arm=>arm.trials[index].frames.length))-1
+  showAll()
+}
+data[0].trials.forEach((_,i)=>{
+  const button=document.createElement('button')
+  button.textContent=String(i+1).padStart(2,'0')
+  button.onclick=()=>select(i)
+  byId('attempts').append(button)
+})
+slider.oninput=draw
+byId('all').onclick=showAll
+select(0)
+const preview=cards[1].cloneNode(true)
+paint(preview,data[1],data[1].trials[7],184)
+preview.querySelector('.caption strong').textContent='Combate 08'
+byId('capa').append(preview)
+</script>
+</body>
+</html>

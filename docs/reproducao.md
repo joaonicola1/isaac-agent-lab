@@ -48,7 +48,7 @@ Em uma janela de telemetria sem piloto, a taxa é `3.600 × combates iniciados �
 
 ## Protocolo de comparação
 
-O comparador espera 100 seeds por padrão, uma tentativa por seed e por agente. Use Isaac solo, Normal e as mesmas condições. A vitória exige a morte de Mom em Depths II ou variante elegível, incluindo XL. O placar de vitória é `10.000 − 100 × meios corações perdidos − piso(ticks / 30)`. A classificação compara vitórias primeiro. Em empate, compara a mediana da diferença de placar nas seeds que ambos venceram. O avaliador gerencia o manifesto de seeds reservadas.
+O comparador espera 100 seeds por padrão, uma tentativa por seed e por agente. Use Isaac solo, Normal e as mesmas condições. A vitória exige a morte de Mom em Depths II ou variante elegível, incluindo XL. O placar de vitória é `10.000 − 100 × meios corações perdidos − piso(ticks / 30)`. A classificação compara vitórias primeiro. Em empate, compara a mediana da diferença de placar nas seeds que ambos venceram. Quem conduz o experimento deve reservar as seeds antes do treino e manter o manifesto separado. O comparador verifica se os dois CSVs têm o mesmo conjunto de seeds e a contagem esperada. Ele não verifica se as seeds são inéditas, se o jogo gerou as mesmas condições ou se a pontuação veio do replay.
 
 Para verificar a interface com as duas seeds fictícias, exporte um CSV novo e compare-o consigo mesmo. O resultado esperado é empate e uma vitória comum.
 
