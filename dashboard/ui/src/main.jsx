@@ -15,7 +15,7 @@ import "./theme.css";
 const statuses = {
   running: "Em andamento", queued: "Na fila", win: "Vitória", death: "Morte",
   timeout: "Tempo esgotado", stalled: "Sem progresso", aborted: "Interrompida",
-  exit: "Saída", restart: "Reinício", completed: "Encerrada", incomplete: "Incompleta",
+  other_ending: "Outro final", exit: "Saída", restart: "Reinício", completed: "Encerrada", incomplete: "Incompleta",
 };
 const tone = {
   running: "border-lime-300/25 bg-lime-300/10 text-lime-200",
