@@ -66,8 +66,10 @@ O [protocolo atual](docs/reproducao.md#protocolo-de-comparação) considera a de
 | A esquiva reduziu o dano? | A V3 perdeu 2 corações e a V2 perdeu 4 no total. Ambas limparam 18 de 18 tentativas em duas salas e três seeds. | [Esquiva de contato · PR #6](https://github.com/joaonicola1/isaac-agent-lab/pull/6) |
 | O classificador mudou as decisões? | Acertou 86,23% de 3.000 exemplos sintéticos. No teste com contador no jogo, recebeu 156 consultas e vetou **zero** esquivas. | [Treino](docs/experimentos.md#classificação-sintética) · [Teste no jogo · PR #2](https://github.com/joaonicola1/isaac-agent-lab/pull/2) |
 | Acertar primeiro basta? | Em um desvio curto, o primeiro acerto caiu de 35 para 14 atualizações, mas a mediana para limpar a sala subiu de 87 para 132. Foram três tentativas por versão nesse cenário. | [Obstáculos · PR #15](https://github.com/joaonicola1/isaac-agent-lab/pull/15) |
+| O agente encontra o chefe depois de um desvio? | Em 24 cenários simulados, a V8 voltou à porta bloqueada e chegou ao chefe 24 vezes. A V7 chegou zero vezes. A V8 fez três revisitas a mais por cenário, em média. | [Teste de navegação](benchmark/NATURAL_RUN.md#volta-depois-de-explorar-outro-caminho) |
+| Quando vale a pena guardar o D6? | No simulador, atualizar as estimativas de risco com observações recentes melhorou a taxa de vitória em 1,71 ponto percentual em relação às estimativas congeladas quando o ambiente mudou. | [Experimento do D6](strategy/D6_MUDANCA.md) |
 
-As PRs registram experimentos em revisão. A instalação abaixo usa o controlador da versão principal.
+Os testes de navegação e do D6 usam cenários artificiais. Ainda precisamos medir o efeito em partidas completas. A instalação padrão mantém a política original.
 
 ## Instalação
 
@@ -82,6 +84,8 @@ python benchmark/room_rate.py examples/horfs/linha.txt
 
 Para jogar com o agente, feche o Repentance+ e copie as pastas [run_mod](benchmark/run_mod/) e [run_audit_mod](benchmark/run_audit_mod/) para `mods`. Ative **Isaac Agent Natural Run** e **Isaac Agent Run Audit**. Em um perfil de teste, inicie uma partida nova de Isaac solo no Normal. O primeiro mod assume o movimento e o tiro. Desative-o antes de voltar a jogar manualmente.
 
+Para acompanhar as capturas locais, rode `python -m dashboard.server` na raiz do projeto e abra o [painel de partidas](http://127.0.0.1:8732/). O [guia do painel](dashboard/README.md) explica como visualizar a rota, os itens e os desfechos.
+
 [Guia de partida](benchmark/NATURAL_RUN.md) · [Repetir o teste dos Horfs e analisar logs](docs/reproducao.md)
 
 ## Testes
@@ -92,6 +96,8 @@ Na raiz do projeto, execute as suítes Python e reconstrua a demonstração a pa
 python -m unittest discover -s tests
 python -m unittest discover -s evaluation
 python -m unittest discover -s benchmark
+python -m unittest discover -s strategy
+python -m unittest discover -s dashboard
 python scripts/build_demo.py
 ```
 
@@ -99,7 +105,7 @@ O [guia de reprodução](docs/reproducao.md) inclui os testes de Lua 5.3 com Lup
 
 ## Próximos marcos
 
-1. Verificar se cada desfecho pertence à tentativa correta e separar os diagnósticos das partidas completas.
+1. Validar no jogo a recuperação de portas da V8 e a identificação das tentativas pelo auditor.
 2. Medir travamentos, dano por andar e progresso até Mom em um lote de seeds reservadas.
 3. Comparar escolhas de itens, uso do D6 e gastos de recursos no jogo com as previsões do simulador.
 4. Estender o controle até o Coração da Mãe e medir a taxa de vitória do agente completo.
@@ -110,6 +116,7 @@ O [guia de reprodução](docs/reproducao.md) inclui os testes de Lua 5.3 com Lup
 | --- | --- |
 | [mod/](mod/) e [benchmark/](benchmark/) | Telemetria, controladores, auditoria e testes de sala |
 | [training/](training/) e [evaluation/](evaluation/) | Classificação de projéteis e comparação de partidas |
+| [strategy/](strategy/) e [dashboard/](dashboard/) | Simulações de recursos, decisões do D6 e painel de partidas |
 | [examples/](examples/) e [tests/](tests/) | Capturas filtradas, exemplo sintético e testes offline |
 | [demo/](demo/) e [scripts/](scripts/) | Interface da demonstração, extração e geração do HTML |
 | [docs/](docs/) | Arquitetura, experimentos e instruções de reprodução |
