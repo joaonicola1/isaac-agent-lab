@@ -15,7 +15,7 @@ local brakeId="visible-plate-brake-v5"
 local pickupId="visible-pedestal-choice-v1"
 local exitRetryId="visible-treasure-exit-retry-v6"
 local frontierRetryId="visible-frontier-retry-v7"
-local wallAimId="visible-wall-aim-v1"
+local wallAimId="visible-wall-aim-v2"
 local revisitId="visible-frontier-revisit-v8"
 local function hasFrontierRetry(revision)
     return revision==frontierRetryId or revision==revisitId

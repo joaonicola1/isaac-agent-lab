@@ -19,15 +19,14 @@ local function clearShot(room, from, target, reach, considerPoop)
     local endpoint = horizontal and Vector(target.Position.X, from.Y) or Vector(from.X, target.Position.Y)
     local clear, hit = room:CheckLine(from, endpoint, 3, 0, false, false)
     if clear then return axis(dx, dy), along end
-    -- Wall crawlers can have a centre in the outer, non-walkable grid cell.
-    -- Check the exposed side of that cell, never a line through an intervening rock.
-    if room.WallAim and room:IsVisiblePoint(endpoint) and room:IsVisiblePoint(target.Position)
-        and room:GetGridCollisionAtPos(target.Position)==GridCollisionClass.COLLISION_WALL then
-        local step = (endpoint-from)*(1/along)
-        local center = room:GetGridPosition(room:GetGridIndex(target.Position))
-        local inset = 21 + (endpoint-center):Dot(step)
-        if inset>0 and inset<=32 and along>inset then
-            local edge = endpoint-step*inset
+    -- Some visible wall enemies occupy free floor, but a line to their centre
+    -- ends inside the wall. Check just inside the near face of the target circle.
+    if room.WallAim and across<target.Size and room:IsVisiblePoint(endpoint)
+        and room:IsVisiblePoint(target.Position)
+        and room:GetGridCollisionAtPos(target.Position)==GridCollisionClass.COLLISION_NONE then
+        local inset=math.sqrt(target.Size*target.Size-across*across)-0.5
+        if inset>0 and along>inset then
+            local edge=endpoint-(endpoint-from)*(inset/along)
             if room:IsPositionInRoom(edge,0) and room:CheckLine(from,edge,3,0,false,false) then
                 return axis(dx,dy), along, nil, nil, true
             end
