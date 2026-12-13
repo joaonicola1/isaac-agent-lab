@@ -193,3 +193,43 @@ assert(compare()[10].break_flight>priced.break_flight,"slower tears take longer 
 player.ShotSpeed=1
 local approaching={Position=player.Position+Vector(30,0),Velocity=Vector(-6,0)}
 assert(compare({approaching})[3]=="dodge","the new cost cannot preempt a projectile dodge")
+
+
+-- A visible enemy centred inside a wall cell can be hit from its inner face.
+GridCollisionClass.COLLISION_WALL=4
+local arena=setmetatable({width=9,height=9,rocks={}},{__index=room})
+function arena:IsVisiblePoint(p) return not self.hidden end
+function arena:GetGridCollisionAtPos(p)
+    if p.X<40 or p.Y<40 or p.X>=320 or p.Y>=320 then return 4 end
+    return self.rocks[self:GetGridIndex(p)] and 3 or 0
+end
+function arena:CheckLine(a,b)
+    for i=0,100 do
+        local p=a+(b-a)*(i/100)
+        if self:GetGridCollisionAtPos(p)~=0 then return false,p end
+    end
+    return true
+end
+local shooter={Position=Vector(180,180),Velocity=Vector(0,0),TearRange=260}
+local function aimAt(enemy)
+    local _,shot=policy.decide(arena,shooter,{enemy},{})
+    return shot
+end
+for direction,unit in pairs(directions) do
+    local enemy={Position=shooter.Position+unit*160,Size=12}
+    arena.WallAim=false
+    assert(not aimAt(enemy),"historical centre check must fail")
+    arena.WallAim=true
+    assert(aimAt(enemy)==direction,"aim at exposed wall face")
+    local cell=arena:GetGridIndex(shooter.Position+unit*120)
+    arena.rocks[cell]=true
+    assert(not aimAt(enemy),"rock directly before the wall")
+    arena.rocks[cell]=nil
+    arena.hidden=true
+    assert(not aimAt(enemy),"reject offscreen endpoint")
+    arena.hidden=false
+    shooter.TearRange=140
+    assert(not aimAt(enemy),"preserve original range")
+    shooter.TearRange=260
+end
+print("OK: optional wall aim in four directions, solid blockers, range and visibility")

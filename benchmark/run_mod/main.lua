@@ -15,6 +15,7 @@ local brakeId="visible-plate-brake-v5"
 local pickupId="visible-pedestal-choice-v1"
 local exitRetryId="visible-treasure-exit-retry-v6"
 local frontierRetryId="visible-frontier-retry-v7"
+local wallAimId="visible-wall-aim-v1"
 local revisitId="visible-frontier-revisit-v8"
 local function hasFrontierRetry(revision)
     return revision==frontierRetryId or revision==revisitId
@@ -42,6 +43,7 @@ local function log(event,data)
     data.combat_policy,data.run_id=state.policyId,state.runId
     data.navigation_revision,data.pickup_revision=state.navRevision,state.pickupRevision
     data.obstacle_policy=state.obstaclePolicy
+    data.aim_revision=state.aimRevision
     data.stage,data.stage_type,data.room_id=level:GetStage(),level:GetStageType(),level:GetCurrentRoomIndex()
     Isaac.DebugString("ISAAC_RUN "..json.encode(data))
 end
@@ -94,6 +96,14 @@ local function observedRoom(room)
         CheckLine=function(_,a,b,...)
             if onScreen(a) and onScreen(b) then return room:CheckLine(a,b,...) end
             return false
+        end,
+        WallAim=state.aimRevision==wallAimId,
+        IsVisiblePoint=function(_,p) return onScreen(p) end,
+        RecordWallAim=function(_,enemy,direction)
+            state.wallAimTicks=state.wallAimTicks+1
+            if state.wallAimTicks==1 then
+                log("wall_aim",{enemy=enemy.Type,variant=enemy.Variant,direction=direction})
+            end
         end,
         ComparePoop=state.obstaclePolicy==selectiveRevision or state.obstaclePolicy==firstHitRevision,
         FirstHitPoop=state.obstaclePolicy==firstHitRevision,
@@ -150,6 +160,7 @@ local function enter()
     state.poopChoice,state.choiceCell=nil,nil
     state.skipped,state.covered,state.pedestals={},info.covered,{}
     state.navReason,state.exploreGoal,state.surveyCell=nil,nil,nil
+    state.wallAimTicks=0
     state.plateAttempts={}
     state.exitRetries,state.exitRetryAt,state.frontierRetries=0,info.deferUntil or 0,{}
     info.deferUntil=nil
@@ -194,6 +205,7 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED,function(_,continued)
     state={tick=0,progress=0,mode="start",nItems=p:GetCollectibleCount(),hp=health(p),
         hpLoss=0,contactOverrides=0,policyId=policyId,choose=choose,notify=pair and pair.finish,
         runId=pair and pair.run_id,pair=pair,obstaclePolicy=obstaclePolicy,
+        aimRevision=pair and pair.aim_revision==wallAimId and wallAimId or nil,
         pickupRevision=pair and pair.pickup_revision==pickupId and pickupId or nil,
         navRevision=pair and pair.navigation_revision=="visible-frontier-v2" and "visible-frontier-v2" or "visible-plate-retry-v3"}
     if wantsBreach then state.navRevision,state.usesBreach=revision,true end
@@ -706,7 +718,7 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
         end
         plates=plates or pressurePlates(room)
         log("progress",{mode=state.mode,x=p.Position.X,y=p.Position.Y,enemies=#targets,
-            clear=room:IsClear(),nav_reason=state.navReason,walk=walk or "stay",cell=room:GetGridIndex(p.Position),
+            clear=room:IsClear(),wall_aim_ticks=state.aimRevision and state.wallAimTicks or nil,nav_reason=state.navReason,walk=walk or "stay",cell=room:GetGridIndex(p.Position),
             visible_doors=#doors>0 and doors or json.EMPTY_ARRAY,plates=#plates>0 and plates or json.EMPTY_ARRAY,
             hp=hp,keys=p:GetNumKeys(),bombs=p:GetNumBombs(),coins=p:GetNumCoins(),items=n,
             idle_ticks=state.tick-state.progress,hp_loss=state.hpLoss,contact_overrides=state.contactOverrides})

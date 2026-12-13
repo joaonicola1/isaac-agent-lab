@@ -19,6 +19,20 @@ local function clearShot(room, from, target, reach, considerPoop)
     local endpoint = horizontal and Vector(target.Position.X, from.Y) or Vector(from.X, target.Position.Y)
     local clear, hit = room:CheckLine(from, endpoint, 3, 0, false, false)
     if clear then return axis(dx, dy), along end
+    -- Wall crawlers can have a centre in the outer, non-walkable grid cell.
+    -- Check the exposed side of that cell, never a line through an intervening rock.
+    if room.WallAim and room:IsVisiblePoint(endpoint) and room:IsVisiblePoint(target.Position)
+        and room:GetGridCollisionAtPos(target.Position)==GridCollisionClass.COLLISION_WALL then
+        local step = (endpoint-from)*(1/along)
+        local center = room:GetGridPosition(room:GetGridIndex(target.Position))
+        local inset = 21 + (endpoint-center):Dot(step)
+        if inset>0 and inset<=32 and along>inset then
+            local edge = endpoint-step*inset
+            if room:IsPositionInRoom(edge,0) and room:CheckLine(from,edge,3,0,false,false) then
+                return axis(dx,dy), along, nil, nil, true
+            end
+        end
+    end
     if considerPoop and hit then
         -- A projectile hit can be reported in the empty cell immediately before
         -- the obstacle's grid cell. Never look past an occupied first cell.
@@ -39,14 +53,15 @@ local function walkable(room, point)
 end
 
 local function lane(room, point, enemies, reach, considerPoop)
-    local aim, distance, nearest = nil, math.huge, math.huge
+    local aim, distance, nearest, wallTarget = nil, math.huge, math.huge, nil
     local blockedAim, blockedCell, blockedTarget, blockedDistance = nil, nil, nil, math.huge
     for _, enemy in ipairs(enemies) do
         nearest = math.min(nearest, (enemy.Position - point):Length())
-        local shot, along, blocked, cell = clearShot(room, point, enemy, reach, considerPoop)
-        if shot and along < distance then aim, distance = shot, along end
+        local shot, along, blocked, cell, edge = clearShot(room, point, enemy, reach, considerPoop)
+        if shot and along < distance then aim, distance, wallTarget = shot, along, edge and enemy or nil end
         if blocked and along < blockedDistance then blockedAim, blockedCell, blockedTarget, blockedDistance = blocked, cell, enemy, along end
     end
+    if wallTarget and room.RecordWallAim then room:RecordWallAim(wallTarget,aim) end
     return aim, nearest, blockedAim, blockedCell, blockedTarget
 end
 
