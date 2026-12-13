@@ -5,10 +5,11 @@ import shutil
 import tempfile
 
 
-def package(policy: str, output: Path, *, break_poop: bool = False, selective_poop: bool = False) -> None:
+def package(policy: str, output: Path, *, break_poop: bool = False, selective_poop: bool = False,
+            first_hit_poop: bool = False) -> None:
     if policy not in {"v2", "v3", "driver"}:
         raise ValueError("política inválida")
-    if break_poop and selective_poop:
+    if sum((break_poop, selective_poop, first_hit_poop)) > 1:
         raise ValueError("escolha uma única política de obstáculos")
     if output.exists():
         raise FileExistsError(f"o destino já existe: {output}")
@@ -24,6 +25,8 @@ def package(policy: str, output: Path, *, break_poop: bool = False, selective_po
         settings = f'{{policy="{policy}", break_poop=true}}' if break_poop else f'"{policy}"'
         if selective_poop:
             settings = f'{{policy="{policy}", selective_poop=true}}'
+        if first_hit_poop:
+            settings = f'{{policy="{policy}", first_hit_poop=true}}'
         (stage / "run_settings.lua").write_text(f'return {settings}\n', encoding="utf-8")
         stage.rename(output)
 
@@ -35,8 +38,10 @@ if __name__ == "__main__":
     obstacles = parser.add_mutually_exclusive_group()
     obstacles.add_argument("--break-poop", action="store_true", help="atirar em cocô comum que bloqueia o inimigo")
     obstacles.add_argument("--selective-poop", action="store_true", help="comparar custo do contorno com o da abertura")
+    obstacles.add_argument("--first-hit-poop", action="store_true", help="comparar tempo estimado até o primeiro acerto")
     args = parser.parse_args()
     try:
-        package(args.policy, args.output, break_poop=args.break_poop, selective_poop=args.selective_poop)
+        package(args.policy, args.output, break_poop=args.break_poop, selective_poop=args.selective_poop,
+                first_hit_poop=args.first_hit_poop)
     except (ValueError, OSError) as error:
         parser.exit(2, f"Falha no empacotamento: {error}\n")
