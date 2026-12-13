@@ -142,3 +142,15 @@ O identificador de cada lágrima foi cruzado com a origem dos eventos de dano em
 No CSV, `lead` indica o braço experimental, `spawn` é a seed interna da sala e `initial` descreve tipo, variante e quantidade de inimigos visíveis no início. `confirmed_hp` conta acertos em que foi possível observar queda de vida no alvo em até duas atualizações. Um golpe letal pode remover o alvo antes dessa leitura.
 
 As seeds internas diferiram nos oito pares, apesar de usarem a mesma seed de partida dentro do par. A amostra não permite atribuir as diferenças apenas à antecipação nem estimar progresso de andar. A opção permanece experimental.
+
+### Desvio ao se aproximar do alçapão
+
+Use `IsaacAgentPair.trap_revision = "visible-trap-detour-v1"` no driver para testar. Omita o campo para manter a travessia anterior. A opção só altera a aproximação a um alçapão visível e alcançável em sala de chefe. Um pedestal vazio ainda pode empurrar o personagem quando a busca na grade indica passagem livre.
+
+Se a posição permanecer a até 22 unidades por eixo do ponto de referência por 45 atualizações, o agente procura uma passagem lateral a 48 unidades. Ele verifica o piso visível em três segmentos, considerando o tamanho do jogador. Registra `trap_detour` quando decide sair da rota original. O desvio expira em 120 atualizações e há no máximo duas tentativas por aproximação contínua. Uma nova visita começa sem o trajeto anterior.
+
+Execute `python tests/check_benchmark_lua.py`. Na simulação com um pedestal que empurra o jogador, a referência travou nas 12 combinações de posição e limite lateral. A candidata chegou nas 12 e preservou as 12 aproximações desobstruídas. Também há testes para bloqueio dos dois lados, limite de tentativas e reinício ao entrar na sala.
+
+Em três partidas de desenvolvimento com V8, combate V3, mira de borda e antecipação, houve três mortes, 16 salas limpas em 28 visitadas e uma passagem para o segundo andar. Essa passagem usou o caminho comum. A sala 277 de Cellar II, que antes travara na mesma seed interna, foi limpa em 270 atualizações sem perda de vida. As demais salas puderam variar entre partidas.
+
+Em quatro diagnósticos separados no motor, o controle desceu em 0/2 e a opção experimental em 2/2. O teste posicionou Isaac atrás do pedestal coletado em uma sala de chefe preparada e liberou o controle por até 240 atualizações. A contagem do desvio só começou depois da liberação. O chefe e o item puderam variar entre os braços. A amostra mede a saída dessa posição, sem avaliar o combate nem o progresso em partidas naturais.
