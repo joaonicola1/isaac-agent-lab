@@ -1,5 +1,23 @@
 # Experimentos
 
+## Linha de tiro e impactos após esquiva
+
+Repetimos a busca curta nas mesmas salas d.74 e d.75, com a seed `16YT Q0HZ` e os mesmos quatro Clotties extras por entrada. As 24 tentativas rodaram no mudo em uma sessão. Os dois controladores foram mantidos; esta rodada acrescentou telemetria de mira e impactos.
+
+| Métrica nas duas salas | Regra | Busca curta |
+| --- | ---: | ---: |
+| Perdas de linha perto de uma esquiva | 101 | 159 |
+| Tempo observado sem linha nesses episódios | 42,4 s | 75,4 s |
+| Mediana até recuperar a linha | 12 ticks | 11 ticks |
+| Mediana até o próximo impacto após a perda | 9,5 ticks | 12 ticks |
+| Proporção dos ticks com linha de tiro | 51,4% | 48,0% |
+| Impactos de lágrima por segundo nominal de combate | 1,17 | 1,04 |
+| Limpezas | 8/12 | 6/12 |
+
+Na d.74, o tempo acumulado sem linha passou de 747 para 1.550 ticks e a latência mediana até o próximo impacto passou de 9 para 12 ticks. Na d.75, foram 525 e 712 ticks acumulados, com medianas de 10 e 10,5 ticks até o impacto. A busca ficou fora de linha com mais frequência nas duas salas. A duração mediana de cada perda, sozinha, não explica o tempo acumulado.
+
+As medianas usam episódios com recuperação ou impacto observado. Houve 3 episódios sem recuperação e 3 sem impacto observado com a regra, e 4 de cada com a busca. Em 37 episódios da regra e 53 da busca, o próximo impacto ocorreu antes de a linha voltar ou sem que ela voltasse. A medição associa a perda à proximidade de uma esquiva. O movimento de inimigos também pode alterar a linha, e uma lágrima já em voo pode provocar o primeiro impacto. [Definição das métricas](reproducao.md#comparação-da-busca-de-esquiva)
+
 ## Busca curta em salas com fogo cruzado
 
 Em um único lançamento no mudo, Isaac no Normal jogou as variantes d.74 e d.75 do Basement I na seed `16YT Q0HZ`. O cenário controlado acrescentou quatro Clotties por entrada em posições fixas e antes do início da contagem. A d.74 teve oito inimigos e 15 obstáculos. A d.75 teve nove inimigos e 28 obstáculos. Cada versão começou com três corações, em seis tentativas por sala, com limite de 900 ticks e ordem alternada entre as salas.
