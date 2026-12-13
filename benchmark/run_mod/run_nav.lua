@@ -126,6 +126,49 @@ local function floorStrip(room,a,b,radius)
     return true
 end
 
+-- An empty pedestal can still push the player even when the floor grid
+-- accepts a route through it. Only replace a stalled, visible final approach.
+function nav.trapStep(room,pos,target,radius,tick,memory,step)
+    local dx,dy=target.X-pos.X,target.Y-pos.Y
+    local distance=math.max(math.abs(dx),math.abs(dy))
+    if distance<18 or distance>200 then return step,nil end
+    if not memory or memory.last~=tick-1 or memory.goal~=room:GetGridIndex(target) then
+        memory={goal=room:GetGridIndex(target),x=pos.X,y=pos.Y,since=tick,tries=0}
+    end
+    local m=memory
+    m.last=tick
+    if not m.via and (math.abs(pos.X-m.x)>22 or math.abs(pos.Y-m.y)>22) then
+        m.x,m.y,m.since=pos.X,pos.Y,tick
+    end
+    local started
+    if not m.via and tick-m.since>=45 and m.tries<2 then
+        m.since,m.tries=tick,m.tries+1
+        local horizontal=math.abs(dx)>math.abs(dy)
+        for _,side in ipairs({1,-1}) do
+            local offset=(m.side or 1)*side*48
+            local a=horizontal and Vector(pos.X,pos.Y+offset) or Vector(pos.X+offset,pos.Y)
+            local b=horizontal and Vector(target.X,a.Y) or Vector(a.X,target.Y)
+            if floorStrip(room,pos,a,radius) and floorStrip(room,a,b,radius)
+                and floorStrip(room,b,target,radius) then
+                m.via,m.nextPoint,m.expires=a,b,tick+120
+                m.side=offset>0 and -1 or 1
+                started={attempt=m.tries,via_x=a.X,via_y=a.Y,x=pos.X,y=pos.Y,goal=m.goal}
+                break
+            end
+        end
+    end
+    if m.via then
+        if math.max(math.abs(pos.X-m.via.X),math.abs(pos.Y-m.via.Y))<=7 then
+            m.via,m.nextPoint=m.nextPoint,nil
+        end
+        if m.via and tick<m.expires and floorStrip(room,pos,m.via,radius) then
+            return nav.axis(pos,m.via),m,started
+        end
+        m.via,m.nextPoint,m.x,m.y,m.since=nil,nil,pos.X,pos.Y,tick
+    end
+    return step,m
+end
+
 function nav.visibleFloorPath(room,from,target,radius)
     local ground=setmetatable({CheckLine=function(_,a,b) return floorStrip(room,a,b,radius) end},{__index=room})
     return nav.path(ground,from,target)

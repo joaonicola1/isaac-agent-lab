@@ -54,3 +54,49 @@ local remembered=nav.remembered(room,right,memory)
 step,ok=nav.path(remembered,Vector(100,20),Vector(20,20))
 assert(ok and step=="left","walk back to a previously observed off-screen door via known edges")
 print("OK: exhausted large-room frontier and remembered visible geometry")
+
+-- Replay the approach below an empty pedestal. Its collision is absent
+-- from the floor grid, but the body cannot move through its footprint.
+local arena={limit=600}
+function arena:GetGridWidth() return 15 end
+function arena:GetGridSize() return 135 end
+function arena:GetGridPosition(i) return Vector(40+40*(i%15),120+40*math.floor(i/15)) end
+function arena:GetGridIndex(p) return math.floor((p.X-20)/40)+15*math.floor((p.Y-100)/40) end
+function arena:IsPositionInRoom(p) return p.X>=40 and p.X<=self.limit and p.Y>=120 and p.Y<=440 end
+function arena:GetGridCollisionAtPos() return 0 end
+function arena:CheckLine() return true end
+local goal=Vector(320,240)
+local function approach(x,y,enabled,pedestal)
+    local memory,attempts=nil,0
+    for tick=1,180 do
+        local p=Vector(x,y)
+        local step,reachable=nav.path(arena,p,goal)
+        assert(reachable)
+        if enabled then
+            local event
+            step,memory,event=nav.trapStep(arena,p,goal,10,tick,memory,step)
+            if event then
+                assert(tick>=46 and event.via_x<=arena.limit-10)
+                attempts=attempts+1
+            end
+        end
+        if not step then return true,attempts end
+        if step=="left" then x=x-4 elseif step=="right" then x=x+4
+        elseif step=="up" then y=y-4 else y=y+4 end
+        if pedestal and math.abs(x-320)<24 and y<380 and y>330 then y=380 end
+    end
+    return false,attempts
+end
+for _,limit in ipairs({600,350}) do
+    arena.limit=limit
+    for _,x in ipairs({312,320,328}) do
+        for _,y in ipairs({380,383}) do
+            assert(not approach(x,y,false,true))
+            local arrived,attempts=approach(x,y,true,true)
+            assert(arrived and attempts==1,"walk around pedestal using a visible side")
+            arrived,attempts=approach(x,y,true,false)
+            assert(arrived and attempts==0,"preserve an unobstructed route")
+        end
+    end
+end
+print("OK: 12 stalled approaches, 12 detours and 12 unobstructed controls")
