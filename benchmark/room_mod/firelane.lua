@@ -19,13 +19,14 @@ local function clearShot(room, from, target, reach, considerPoop)
     local endpoint = horizontal and Vector(target.Position.X, from.Y) or Vector(from.X, target.Position.Y)
     local clear, hit = room:CheckLine(from, endpoint, 3, 0, false, false)
     if clear then return axis(dx, dy), along end
-    -- Some visible wall enemies occupy free floor, but a line to their centre
+    -- Some wall enemies occupy floor or pits, but a line to their centre
     -- ends inside the wall. Check just inside the near face of the target circle.
     if room.WallAim and across<target.Size and room:IsVisiblePoint(endpoint)
-        and room:IsVisiblePoint(target.Position)
-        and room:GetGridCollisionAtPos(target.Position)==GridCollisionClass.COLLISION_NONE then
+        and room:IsVisiblePoint(target.Position) then
+        local terrain=room:GetGridCollisionAtPos(target.Position)
+        local exposed=terrain==GridCollisionClass.COLLISION_NONE or terrain==GridCollisionClass.COLLISION_PIT
         local inset=math.sqrt(target.Size*target.Size-across*across)-0.5
-        if inset>0 and along>inset then
+        if exposed and inset>0 and along>inset then
             local edge=endpoint-(endpoint-from)*(inset/along)
             if room:IsPositionInRoom(edge,0) and room:CheckLine(from,edge,3,0,false,false) then
                 return axis(dx,dy), along, nil, nil, true

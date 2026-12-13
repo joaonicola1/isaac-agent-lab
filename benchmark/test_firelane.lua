@@ -197,15 +197,17 @@ assert(compare({approaching})[3]=="dodge","the new cost cannot preempt a project
 
 -- A visible enemy on floor can overlap the projectile boundary. Exercise the
 -- entire controller, including whether the firing position planner accepts it.
+GridCollisionClass.COLLISION_PIT=1
 local arena=setmetatable({width=9,height=9,rocks={}},{__index=room})
 function arena:IsVisiblePoint(p) return not self.hidden end
 function arena:GetGridCollisionAtPos(p)
+    if self:GetGridIndex(p)==self.targetCell then return self.terrain end
     return self.rocks[self:GetGridIndex(p)] and 3 or 0
 end
 function arena:CheckLine(a,b,kind)
     for i=0,100 do
         local p=a+(b-a)*(i/100)
-        if self:GetGridCollisionAtPos(p)~=0 or (kind==3 and (p-Vector(180,180)):Dot(self.unit)>=self.boundary) then
+        if self:GetGridCollisionAtPos(p)==3 or (kind==3 and (p-Vector(180,180)):Dot(self.unit)>=self.boundary) then
             return false,p
         end
     end
@@ -223,6 +225,11 @@ for direction,unit in pairs(directions) do
     assert(not aimAt(enemy),"historical centre check must fail")
     arena.WallAim=true
     assert(aimAt(enemy)==direction,"aim at exposed target")
+    arena.targetCell,arena.terrain=arena:GetGridIndex(enemy.Position),1
+    assert(aimAt(enemy)==direction,"a visible enemy over a pit")
+    arena.terrain=3
+    assert(not aimAt(enemy),"a solid cell may not be treated as a pit")
+    arena.targetCell=nil
     local cell=arena:GetGridIndex(shooter.Position+unit*120)
     arena.rocks[cell]=true
     assert(not aimAt(enemy),"rock directly before enemy")
