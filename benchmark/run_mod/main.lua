@@ -17,6 +17,7 @@ local exitRetryId="visible-treasure-exit-retry-v6"
 local frontierRetryId="visible-frontier-retry-v7"
 local wallAimId="visible-wall-aim-v2"
 local leadId="visible-lead-v1"
+local trapId="visible-trap-detour-v1"
 local revisitId="visible-frontier-revisit-v8"
 local function hasFrontierRetry(revision)
     return revision==frontierRetryId or revision==revisitId
@@ -46,6 +47,7 @@ local function log(event,data)
     data.obstacle_policy=state.obstaclePolicy
     data.aim_revision=state.aimRevision
     data.lead_revision=state.leadRevision
+    data.trap_revision=state.trapRevision
     data.stage,data.stage_type,data.room_id=level:GetStage(),level:GetStageType(),level:GetCurrentRoomIndex()
     Isaac.DebugString("ISAAC_RUN "..json.encode(data))
 end
@@ -164,6 +166,7 @@ local function enter()
     state.navReason,state.exploreGoal,state.surveyCell=nil,nil,nil
     state.wallAimTicks=0
     state.motion={}
+    state.trapRoute=nil
     state.plateAttempts={}
     state.exitRetries,state.exitRetryAt,state.frontierRetries=0,info.deferUntil or 0,{}
     info.deferUntil=nil
@@ -210,6 +213,7 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED,function(_,continued)
         runId=pair and pair.run_id,pair=pair,obstaclePolicy=obstaclePolicy,
         aimRevision=pair and pair.aim_revision==wallAimId and wallAimId or nil,
         leadRevision=pair and pair.lead_revision==leadId and leadId or nil,
+        trapRevision=pair and pair.trap_revision==trapId and trapId or nil,
         pickupRevision=pair and pair.pickup_revision==pickupId and pickupId or nil,
         navRevision=pair and pair.navigation_revision=="visible-frontier-v2" and "visible-frontier-v2" or "visible-plate-retry-v3"}
     if wantsBreach then state.navRevision,state.usesBreach=revision,true end
@@ -350,6 +354,11 @@ local function useTrap(room,observed,p)
             if grid and grid:GetType()==GridEntityType.GRID_TRAPDOOR then
                 local step,reachable=nav.path(observed,p.Position,pos)
                 if reachable then
+                    if state.trapRevision then
+                        local started
+                        step,state.trapRoute,started=nav.trapStep(observed,p.Position,pos,p.Size,state.tick,state.trapRoute,step)
+                        if started then log("trap_detour",started) end
+                    end
                     state.mode,walk="trapdoor",step
                     focus("trap:"..i)
                     return true
