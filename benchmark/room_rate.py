@@ -132,6 +132,8 @@ def summarize_aim(ends):
 
 
 def measure_ab(lines, challenger="firelane-threat-ab-v1", *, aim=False):
+    aim_bias = challenger == "firelane-short-search-aim-v2"
+    baseline = "firelane-short-search-v1" if aim_bias else "firelane-v1"
     blocks = {}
     for event in records(lines):
         condition = event.get("condition")
@@ -145,7 +147,7 @@ def measure_ab(lines, challenger="firelane-threat-ab-v1", *, aim=False):
 
     summary = []
     for events, policy in zip(blocks.values(), (
-        "firelane-v1", challenger, challenger, "firelane-v1",
+        baseline, challenger, challenger, baseline,
     )):
         if len(events) != 13 or events[0]["attempt"] != 1 or events[-1].get("event") != "start":
             raise ValueError("cada bloco deve conter seis ciclos completos")
@@ -174,7 +176,7 @@ def measure_ab(lines, challenger="firelane-threat-ab-v1", *, aim=False):
             result["attempts_with_rejections"] = sum(event["model_rejections"] > 0 for event in ends)
         else:
             result["model_queries"] = None
-        if challenger == "firelane-short-search-v1":
+        if aim_bias or challenger == "firelane-short-search-v1":
             overrides = [event.get("motion_overrides") for event in ends]
             if any(type(count) is not int or count < 0 for count in overrides):
                 raise ValueError("contador de mudanças de movimento ausente ou inválido")
@@ -182,7 +184,15 @@ def measure_ab(lines, challenger="firelane-threat-ab-v1", *, aim=False):
                 raise ValueError("a regra de referência registrou mudanças de movimento")
             result["motion_overrides"] = sum(overrides)
             result["attempts_with_overrides"] = sum(count > 0 for count in overrides)
-        if aim:
+        if aim_bias:
+            aim_overrides = [event.get("aim_overrides") for event in ends]
+            if any(type(count) is not int or count < 0 for count in aim_overrides):
+                raise ValueError("contador de preferência por linha de tiro inválido")
+            if policy == baseline and any(aim_overrides):
+                raise ValueError("a busca anterior registrou preferência por linha de tiro")
+            result["aim_overrides"] = sum(aim_overrides)
+            result["attempts_with_aim_overrides"] = sum(count > 0 for count in aim_overrides)
+        if aim or aim_bias:
             result["aim"] = summarize_aim(ends)
         summary.append(result)
     rooms = [result["room"] for result in summary]
@@ -200,10 +210,13 @@ def main():
     mode.add_argument("--ab", action="store_true", help="resume os quatro blocos do comando isaacpilot ab")
     mode.add_argument("--search-ab", action="store_true", help="resume os quatro blocos do comando isaacpilot searchab")
     mode.add_argument("--aim-ab", action="store_true", help="resume o A/B da busca com rastreio de mira")
+    mode.add_argument("--aim-bias-ab", action="store_true", help="compara a busca com e sem preferência de mira")
     args = parser.parse_args()
     try:
         with args.log.open(encoding="utf-8-sig", errors="replace") as stream:
-            if args.search_ab or args.aim_ab:
+            if args.aim_bias_ab:
+                result = measure_ab(stream, challenger="firelane-short-search-aim-v2")
+            elif args.search_ab or args.aim_ab:
                 result = measure_ab(stream, challenger="firelane-short-search-v1", aim=args.aim_ab)
             elif args.ab:
                 result = measure_ab(stream)

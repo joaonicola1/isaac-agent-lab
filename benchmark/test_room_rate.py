@@ -70,6 +70,23 @@ class RoomRateTest(unittest.TestCase):
         search_result = measure_ab(search_log, challenger=challenger)
         self.assertEqual([block["motion_overrides"] for block in search_result], [0, 12, 12, 0])
         self.assertEqual(search_result[1]["attempts_with_overrides"], 6)
+
+        v2 = "firelane-short-search-aim-v2"
+        aim_log = []
+        for line in search_log:
+            event = json.loads(line.partition(MARKER)[2])
+            event["policy"] = v2 if event["policy"] == challenger else challenger
+            if event["event"] == "end":
+                event.update(ticks=20, aim_overrides=int(event["policy"] == v2),
+                             aim_trace={"version": 1, "decision_ticks": 19,
+                                        "line_ticks": 10, "tear_hits": 1, "episodes": []})
+            aim_log.append(MARKER + json.dumps(event))
+        aim_result = measure_ab(aim_log, challenger=v2)
+        self.assertEqual([block["aim_overrides"] for block in aim_result], [0, 6, 6, 0])
+        self.assertEqual(aim_result[1]["aim"]["line_ticks"], 60)
+        aim_log[1] = aim_log[1].replace('"aim_overrides": 0', '"aim_overrides": 1')
+        with self.assertRaisesRegex(ValueError, "busca anterior"):
+            measure_ab(aim_log, challenger=v2)
         with self.assertRaisesRegex(ValueError, "vida inicial diferente"):
             measure_ab([lines[0].replace('"starting_hp": 6', '"starting_hp": 5'), *lines[1:]])
 
