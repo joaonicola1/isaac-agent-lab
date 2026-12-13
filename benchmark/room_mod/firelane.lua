@@ -288,4 +288,49 @@ function policy.decide(room, player, enemies, projectiles, threatGate, shortSear
     return walk, shot, mode, rejected, queries
 end
 
+-- Only fill an unused firing input. The caller keeps the movement and dodge.
+-- Retain two visible velocities per entity, never a reference to the NPC.
+function policy.lead(room, player, enemies, previous, tick, currentShot)
+    local history, best = {}, nil
+    local ready = not currentShot and player.FireDelay <= 0 and player.ShotSpeed > 0
+    for _, enemy in ipairs(enemies) do
+        local prior = previous[enemy.Index]
+        if prior and prior.tick ~= tick - 1 then prior = nil end
+        local v = enemy.Velocity
+        history[enemy.Index] = {tick=tick, vx=v.X, vy=v.Y,
+            oldX=prior and prior.vx, oldY=prior and prior.vy}
+        if ready and prior and prior.oldX then
+            local delta = enemy.Position - player.Position
+            local horizontal = math.abs(delta.X) >= math.abs(delta.Y)
+            local along = horizontal and delta.X or delta.Y
+            local across = horizontal and delta.Y or delta.X
+            local side = horizontal and v.Y or v.X
+            local last = horizontal and prior.vy or prior.vx
+            local older = horizontal and prior.oldY or prior.oldX
+            local sign = along < 0 and -1 or 1
+            local speed = 10 * player.ShotSpeed
+            local closing = speed - sign * (horizontal and v.X or v.Y)
+            if math.abs(side) >= 0.5 and side * last > 0 and side * older > 0
+                and side * across < 0 and closing > 0 then
+                local flight = math.abs(along) / closing
+                local drift = 0.5 * (horizontal and player.Velocity.Y or player.Velocity.X)
+                local offset = drift * flight
+                local miss = math.abs(across + side * flight - offset)
+                local distance = speed * flight * sign
+                local path = horizontal and Vector(distance, offset) or Vector(offset, distance)
+                local endpoint = player.Position + path
+                local predicted = enemy.Position + v * flight
+                if flight >= 1 and flight <= 15 and (not best or flight < best.flight)
+                    and miss <= math.min(10, enemy.Size) and miss < math.abs(across - offset)
+                    and path:Length() <= player.TearRange - 12
+                    and room:IsPositionInRoom(predicted, 0) and room:IsPositionInRoom(endpoint, 0)
+                    and room:CheckLine(player.Position, endpoint, 3, 0, false, false) then
+                    best = {direction=axis(delta.X, delta.Y), flight=flight, miss=miss, enemy=enemy.Type}
+                end
+            end
+        end
+    end
+    return history, best
+end
+
 return policy

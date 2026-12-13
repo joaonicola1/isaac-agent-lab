@@ -92,6 +92,40 @@ room.GetGridSize=function() return 9 end
 room.GetGridWidth=function() return 3 end
 function room:GetGridPosition(i) return Vector(80+40*(i%3),80+40*math.floor(i/3)) end
 function room:GetGridIndex(p) return math.floor((p.X-60)/40)+3*math.floor((p.Y-60)/40) end
+-- Test the real input hook separately from the geometry helper. No pickup,
+-- obstacle or enemy forces a shot in this crossing scenario.
+do
+    WeaponType={WEAPON_TEARS=1}
+    player.ShotSpeed,player.FireDelay=1,0
+    local tears=true
+    function player:HasWeaponType(kind) return tears and kind==WeaponType.WEAPON_TEARS end
+    enemy.Position,enemy.Velocity=Vector(200,144),Vector(0,-3)
+    local function trial(revision,normal)
+        tears=normal
+        IsaacAgentPair={seed=-7,run_id="S2-V3",policy="v3",finish=finish,
+            aim_revision="visible-wall-aim-v2",lead_revision=revision}
+        start(false)
+        local function right()
+            return hooks[8](nil,{ToPlayer=function() return player end},0,ButtonAction.ACTION_SHOOTRIGHT)
+        end
+        step(); step()
+        assert(right()==0)
+        step()
+        local firing=right()
+        if firing==1 then
+            assert(events[#events].event=="lead_aim" and events[#events].lead_revision==revision)
+            hooks[2]()
+            step()
+            assert(right()==0,"no motion history after entering another room")
+        end
+        IsaacAgentPair.stop()
+        return firing
+    end
+    assert(trial(nil,true)==0 and trial("unknown",true)==0)
+    assert(trial("visible-lead-v1",false)==0)
+    assert(trial("visible-lead-v1",true)==1)
+    print("OK: opt-in lead reaches input hook for normal tears only and resets on room entry")
+end
 room.GetGridEntity=function(_,i) if i==4 then return plate end end
 Isaac.GetRoomEntities=function() return {} end
 IsaacAgentPair={seed=-7,run_id="S3-V3",policy="v3",finish=finish}
