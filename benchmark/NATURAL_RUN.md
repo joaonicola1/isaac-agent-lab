@@ -87,3 +87,17 @@ Passe uma única tentativa a `benchmark/run_audit.py`. O auditor aceita uma capt
 No modo de lote, o observador copia o `run_id` disponível no início da partida quando a seed do driver coincide com a do jogo. O leitor exige que o identificador permaneça estável em cada fluxo e confere as seeds e os identificadores disponíveis. Reserve IDs distintos por tentativa dentro de cada lote. Capturas antigas sem ID no observador continuam legíveis. Em arquivos legados, o leitor não consegue distinguir todas as misturas possíveis de duas partidas na mesma seed. Preserve as fronteiras originais de captura e não use fragmentos concatenados como uma única tentativa.
 
 Para exercitar os casos de sequência, rode `python -m unittest discover -s benchmark -p test_attempt_boundary.py`. A verificação do identificador no mod está em `benchmark/test_run_audit.lua`.
+
+
+### Porta aberta em sala normal
+
+O driver pode selecionar `visible-frontier-retry-v7` em `IsaacAgentPair.navigation_revision`. A revisão preserva o retorno da V6 no tesouro. Em sala normal limpa, se a busca no grafo esgotar as rotas, ela reconsidera portas inéditas marcadas como bloqueadas. A porta precisa estar visível, aberta e destrancada. O agente espera 45 ticks depois do último bloqueio e tenta novamente até duas vezes por porta a cada visita. Se a consulta de caminho falhar, verifica a largura do trajeto no piso visível. O evento `door_retry` registra `open_unvisited_exit`, o número da porta e o da tentativa.
+
+Execute `python tests/check_benchmark_lua.py` para comparar os comandos da V6 e da V7 com a mesma recusa simulada de caminho e 36 posições iniciais. Sem outras rotas, a V7 deu o comando de saída para o chefe em 36 casos e a V6 em zero. Com outra rota atrás da entrada, ambas voltaram por ela em quatro casos. A V7 deu o comando para o chefe em 32 casos, abaixo da meta de 33 nesse segundo cenário. O teste move o personagem quatro unidades por passo. A travessia, o dano e o avanço no motor ainda precisam de validação.
+
+
+### Volta depois de explorar outro caminho
+
+Com `visible-frontier-revisit-v8`, o agente pode lembrar que deixou uma saída aberta e inédita marcada como bloqueada. A lembrança só fica registrada quando o jogo confirma a saída por outra porta. Primeiro ele termina as rotas normais e a exploração das salas grandes. Quando essas opções acabam, pode voltar pelos caminhos conhecidos uma vez por sala a cada andar. O motivo de navegação é `return_to_blocked_frontier`. Ao chegar, ele descarta o lembrete e a lógica da V7 volta a verificar a porta com as observações atuais.
+
+O teste em `benchmark/test_full_run_policy.lua` simula o que acontece depois da volta pela entrada. Nos quatro casos anteriores, todas as revisões encontraram a sala alternativa. Só a V8 voltou para chegar ao chefe. Em 24 variações adicionais, a V8 entrou na sala do chefe 24 vezes e a V7 nenhuma. O custo total passou de 24 para 96 revisitas. A maior sequência da V8 foi de quatro revisitas antes de uma descoberta. As duas revisões são opcionais. Esses resultados medem navegação com movimento simplificado, sem combate nem vitória no jogo.

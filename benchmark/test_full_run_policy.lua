@@ -245,6 +245,216 @@ IsaacAgentPair.pickup_revision=nil
 IsaacAgentPair.stop()
 print("OK: real offer IDs, swapped distance, quality/tie, stable target, detour and concealed identity")
 
+Isaac.GetRoomEntities=function() return {} end
+-- Synthetic floor inspired by room 59. Two open doors, one already traversed.
+-- Only the harness knows the scenario and applies the chosen movement at 4 px/tick.
+local v6,v7="visible-treasure-exit-retry-v6","visible-frontier-retry-v7"
+local function trial(revision,id,kind,branchBehind)
+    local elapsed=0
+    local up={Position=Vector(120,40),TargetRoomType=1,IsOpen=function() return true end,IsLocked=function() return false end}
+    local down={Position=Vector(120,200),TargetRoomType=1,IsOpen=up.IsOpen,IsLocked=up.IsLocked}
+    local boss={Position=Vector(240,120),TargetRoomType=5,
+        IsOpen=function() return kind~="closed" or elapsed<3 end,
+        IsLocked=function() return kind=="locked" and elapsed>=3 end}
+    roomId,roomType=72,1
+    room.GetDoor=function(_,slot)
+        if roomId==72 then
+            if branchBehind and slot==2 then return boss end -- leave a frontier behind the visited exit
+            if slot==1 then return up end
+            return nil
+        end
+        if slot==3 then return down end
+        if slot==2 and kind~="visited" then return boss end
+        if slot==0 and kind=="alternative" and elapsed>=45 then return treasureDoor end
+    end
+    Isaac.GetScreenWidth=function() return kind=="hidden" and elapsed>=3 and 230 or 260 end
+    room.IsClear=function() return kind~="uncleared" or elapsed<3 end
+    room.CheckLine=function(_,a,b)
+        return kind=="normal" or (kind=="alternative" and elapsed>=45 and b.X<=80)
+    end
+    room.GetGridCollisionAtPos=function(_,p) return kind=="wall" and p.X>=140 and p.X<=170 and 3 or 0 end
+    player.Position=Vector(120,80)
+    IsaacAgentPair.navigation_revision=revision
+    events={}
+    start(false)
+    assert(events[1].navigation_revision==revision)
+    step()
+    roomId=59
+    player.Position=Vector(120,160)
+    hooks[2]()
+    local cell=(id-260000)%9
+    local shift=math.floor((id-260000)/9)
+    player.Position=room:GetGridPosition(cell%3+5*math.floor(cell/3))
+        +Vector(shift%2==0 and -4 or 4,shift<2 and -4 or 4)
+    local directions={Vector(-4,0),Vector(4,0),Vector(0,-4),Vector(0,4)}
+    local entity={ToPlayer=function() return player end}
+    local reached,alternative,backtrack,returned=false,false,false,false
+    for tick=1,(kind=="wall" and 145 or 120) do
+        elapsed=tick
+        step()
+        for action=0,3 do
+            if hooks[8](nil,entity,0,action)==1 then
+                local pos=player.Position
+                if action==1 and pos.X>=188 and math.abs(pos.Y-120)<10 then reached=true end
+                if action==3 and pos.Y>=148 and math.abs(pos.X-120)<10 then returned=true end
+                if kind=="wall" then error("movement into a sealed route") end
+                player.Position=pos+directions[action+1]
+                break
+            end
+        end
+        if reached or returned then break end
+    end
+    local retries,last=0,2
+    for _,e in ipairs(events) do
+        if e.event=="door_retry" then
+            retries=retries+1
+            assert(e.slot==2 and e.reason=="open_unvisited_exit" and e.attempt==retries)
+            assert(e.tick-last>=45 and retries<=2)
+            last=e.tick
+        elseif e.event=="door" and e.slot==0 then alternative=true
+        elseif e.event=="door" and e.slot==3 then backtrack=true end
+    end
+    IsaacAgentPair.stop()
+    if branchBehind and kind~="normal" then assert(backtrack,"also consider the visited exit") end
+    return reached,retries,alternative,returned
+end
+
+for _,branchBehind in ipairs({false,true}) do
+    for _,revision in ipairs({v6,v7}) do
+        local exits,attempts,returns=0,0,0
+        for id=260000,260035 do
+            local reached,retries,_,returned=trial(revision,id,"free",branchBehind)
+            if reached then exits=exits+1 end
+            if returned then returns=returns+1 end
+            attempts=attempts+retries
+        end
+        print(revision,exits.."/36 boss commands",attempts.." retries",returns.." return commands")
+        assert(returns==(branchBehind and 4 or 0))
+        if revision==v6 then assert(exits==0 and attempts==0)
+        elseif branchBehind then
+            -- Four starts already face a usable normal route. No retry should preempt it.
+            assert(exits==32 and attempts==32)
+        else assert(exits>=33 and attempts==exits) end
+    end
+end
+for _,kind in ipairs({"wall","locked","closed","hidden","uncleared","visited","alternative","normal"}) do
+    local reached,retries,alternative=trial(v7,260004,kind,true)
+    assert(reached==(kind=="normal") and retries==(kind=="wall" and 2 or 0),kind)
+    assert(alternative==(kind=="alternative"),kind)
+end
+print("OK: bounded visible frontier retries, eight controls")
+
+-- Follow actual movement inputs past the first doorway. Only the fixture knows
+-- the map. The agent receives the same visible doors and room callbacks as before.
+local v8="visible-frontier-revisit-v8"
+Isaac.GetScreenWidth=function() return 260 end
+player.GetNumKeys=function() return 0 end
+player.GetNumBombs=player.GetNumKeys
+player.GetNumCoins=player.GetNumKeys
+local function route(revision,id,kind)
+    local diagnostic=id<270000
+    local n=id-(diagnostic and 260000 or 270000)
+    local side=diagnostic and 2 or (n%2)*2
+    local length=diagnostic and 1 or 1+math.floor(n/2)%3
+    local shift=math.floor(n/(diagnostic and 9 or 6))
+    local offset=diagnostic and 4 or (side==2 and 6 or 3)
+    local jitter=Vector(shift%2==0 and -offset or offset,shift<2 and -offset or offset)
+    local positions={[0]=Vector(0,120),Vector(120,40),Vector(240,120),Vector(120,200)}
+    local delta={[0]=Vector(-4,0),Vector(0,-4),Vector(4,0),Vector(0,4)}
+    local buttons={[0]=0,2,1,3}
+    local edges={[72]={[1]=59,[2]=73},[59]={[3]=72,[side]=60},[60]={[2-side]=59}}
+    for j=1,length do edges[72+j]={[0]=71+j,[2]=j<length and 73+j or nil} end
+    local visits={[72]=1}
+    local fresh,revisits,retries,streak,longest=0,0,0,0,0
+    local repeated={}
+    roomId,roomType=72,1
+    room.IsClear=function() return true end
+    room.GetDoor=function(_,slot)
+        local to=edges[roomId][slot]
+        if not to then return nil end
+        return {Position=positions[slot],TargetRoomType=to==60 and 5 or 1,
+            IsOpen=function() return not (to==60 and kind=="closed" and visits[59]>1) end,
+            IsLocked=function() return false end}
+    end
+    room.CheckLine=function() return roomId~=59 or kind=="normal" end
+    room.GetGridCollisionAtPos=function(_,p)
+        return roomId==59 and kind=="wall" and math.abs(p.X-120)>=60 and 3 or 0
+    end
+    local entity={ToPlayer=function() return player end}
+    player.Position=Vector(120,80)
+    IsaacAgentPair.navigation_revision=revision
+    events={}
+    start(false)
+    assert(events[1].navigation_revision==revision)
+    for tick=1,400 do
+        step()
+        for slot=0,3 do
+            if hooks[8](nil,entity,0,buttons[slot])==1 then
+                local pos=player.Position+delta[slot]
+                local gap=pos-positions[slot]
+                if gap:Length()<=24 then
+                    local to=edges[roomId][slot]
+                    assert(to and room:GetDoor(slot):IsOpen(),"invalid transition")
+                    if to==59 and visits[59] then assert(visits[72+length],"premature revisit") end
+                    if visits[to] then
+                        revisits,streak=revisits+1,streak+1
+                        longest=math.max(longest,streak)
+                        local edge=roomId.."/"..to
+                        repeated[edge]=(repeated[edge] or 0)+1
+                        assert(repeated[edge]<3,"loop without discovery")
+                    else
+                        fresh,streak,repeated=fresh+1,0,{}
+                    end
+                    visits[to]=(visits[to] or 0)+1
+                    roomId=to
+                    local back=(slot+2)%4
+                    player.Position=positions[back]-delta[back]*10
+                    if to==59 then player.Position=player.Position+jitter end
+                    hooks[2]()
+                    assert(events[#events].event=="room" and events[#events].new_room==(visits[to]==1))
+                else
+                    assert(room:GetGridCollisionAtPos(pos)==0,"walking into the wall")
+                    player.Position=pos
+                end
+                break
+            end
+        end
+        if roomId==60 then break end
+    end
+    for _,e in ipairs(events) do
+        if e.event=="door_retry" then
+            retries=retries+1
+            assert(e.room_id==59 and e.slot==side and visits[59]==2 and retries<=2)
+        end
+    end
+    IsaacAgentPair.stop()
+    assert(longest<=5 and visits[59]<=2)
+    if kind~="normal" then assert(visits[72+length],"missed branch") end
+    return roomId==60,fresh,revisits,retries,longest
+end
+
+for _,diagnostic in ipairs({true,false}) do
+    local count=diagnostic and 4 or 24
+    for _,revision in ipairs({v6,v7,v8}) do
+        local entries,found,returns,attempts,maxStreak=0,0,0,0,0
+        for i=0,count-1 do
+            local id=diagnostic and 260008+i*9 or 270000+i
+            local arrived,fresh,revisits,retries,longest=route(revision,id,"free")
+            entries=entries+(arrived and 1 or 0)
+            found,returns,attempts=found+fresh,returns+revisits,attempts+retries
+            maxStreak=math.max(longest,maxStreak)
+        end
+        print(revision,entries.."/"..count.." boss entries",found.." new",returns.." revisits",
+            attempts.." retries",maxStreak.." max consecutive revisits")
+        assert(revision==v8 and entries>=(diagnostic and 4 or 22) or revision~=v8 and entries==0)
+    end
+end
+for _,kind in ipairs({"closed","wall","normal"}) do
+    local arrived,_,_,retries=route(v8,270000,kind)
+    assert(arrived==(kind=="normal") and retries==(kind=="wall" and 2 or 0),kind)
+end
+print("OK: return once after exploring a branch, recheck visible exits and collisions")
+
 IsaacAgentPair.navigation_revision="visible-plate-brake-v5"
 local oldInclude=include
 function include(name)

@@ -41,12 +41,13 @@ end
 -- Search previously walked edges. A door only gets an edge after crossing it.
 function nav.frontier(graph,start)
     local q,seen,head={{room=start}}, {[start]=true},1
-    local survey
+    local survey,deferred
     while head<=#q do
         local node=q[head]
         head=head+1
         local info,best,bestRank=graph[node.room],nil,math.huge
         if info then
+            if info.deferUntil and not deferred then deferred=node.first end
             if survey==nil and info.needsSurvey then survey=node.first or false end
             for slot=0,7 do
                 local rank,to=info.doors[slot],info.links[slot]
@@ -62,7 +63,8 @@ function nav.frontier(graph,start)
         if best~=nil then return node.first or best,"unvisited_door" end
     end
     if survey~=nil then return survey or nil,"survey_large_room" end
-    return nil,"known_frontiers_exhausted"
+    -- A deferred room is lower priority than normal routes, survey and local recovery.
+    return nil,"known_frontiers_exhausted",deferred
 end
 
 -- A scrolling room can be observed from several camera positions. Store only
