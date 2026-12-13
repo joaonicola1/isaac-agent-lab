@@ -7,6 +7,7 @@ local breach=setting=="driver" and include("run_breach") or nil
 local breachId="visible-plate-breach-v4"
 local brakeId="visible-plate-brake-v5"
 local exitRetryId="visible-treasure-exit-retry-v6"
+local frontierRetryId="visible-frontier-retry-v7"
 local function breachReady(revision)
     return type(breach)=="table" and breach.id==breachId and type(breach.tick)=="function" and type(breach.plan)=="function"
         and (revision~=brakeId or breach.brakeId==brakeId)
@@ -118,7 +119,7 @@ local function enter()
     state.skipped,state.covered,state.pedestals={},info.covered,{}
     state.navReason,state.exploreGoal,state.surveyCell=nil,nil,nil
     state.plateAttempts={}
-    state.exitRetries,state.exitRetryAt=0,0
+    state.exitRetries,state.exitRetryAt,state.frontierRetries=0,0,{}
     if info.breach then info.breach.task=nil end
     bomb=false
     walk,shot=nil,nil
@@ -142,7 +143,7 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED,function(_,continued)
     end
     if search and (game:GetLevel():GetStage()~=LevelStage.STAGE1_1 or (selected~="v2" and selected~="v3")) then return end
     local revision=pair and pair.navigation_revision
-    local wantsBreach=revision==breachId or revision==brakeId or revision==exitRetryId
+    local wantsBreach=revision==breachId or revision==brakeId or revision==exitRetryId or revision==frontierRetryId
     if wantsBreach and not breachReady(revision) then
         Isaac.DebugString("ISAAC_RUN_MODULE "..json.encode({module="run_breach",ready=false,reason="arm_rejected",run_id=pair.run_id}))
         return
@@ -249,9 +250,37 @@ local function seeDoors(room,p)
     end
 end
 
+-- Reconsider only currently visible, unvisited exits after normal routing runs out.
+local function openFrontier(room,info,slot)
+    if not info.doors[slot] or info.links[slot] then return false end
+    local door=room:GetDoor(slot)
+    return door and onScreen(door.Position) and door:IsOpen() and not door:IsLocked()
+end
+
+local function retryFrontier(room,info)
+    if state.tick<state.exitRetryAt then return nil end
+    local best
+    for slot=0,7 do
+        if info.blocked[slot] and (state.frontierRetries[slot] or 0)<2 and openFrontier(room,info,slot)
+            and (not best or info.doors[slot]<info.doors[best]) then best=slot end
+    end
+    return best
+end
+
 local function traverse(room,observed,p,openOnly)
     local info=state.graph[state.id]
     local slot,reason=nav.frontier(state.graph,state.id)
+    local retryNormal=state.navRevision==frontierRetryId and not openOnly and room:GetType()==RoomType.ROOM_DEFAULT
+    if retryNormal and reason=="known_frontiers_exhausted" then
+        slot=retryFrontier(room,info)
+        if slot then
+            reason="open_unvisited_exit"
+            state.frontierRetries[slot]=(state.frontierRetries[slot] or 0)+1
+            state.focus=nil
+            info.blocked[slot]=nil
+            log("door_retry",{slot=slot,attempt=state.frontierRetries[slot],reason=reason})
+        end
+    end
     if slot==nil and room:GetType()==RoomType.ROOM_TREASURE then slot,reason=info.entrySlot,"treasure_return" end
     if openOnly then
         local proposed=slot and room:GetDoor(slot)
@@ -271,7 +300,8 @@ local function traverse(room,observed,p,openOnly)
     state.navReason=reason
     local dest=slot and info.positions[slot]
     if not dest then return false end
-    local door=state.navRevision==exitRetryId and room:IsClear() and room:GetType()==RoomType.ROOM_TREASURE
+    local door=(state.navRevision==exitRetryId or state.navRevision==frontierRetryId)
+        and room:IsClear() and room:GetType()==RoomType.ROOM_TREASURE
         and slot==info.entrySlot and room:GetDoor(slot)
     local canRecover=door and onScreen(door.Position) and door:IsOpen()
     if info.blocked[slot] then
@@ -299,10 +329,11 @@ local function traverse(room,observed,p,openOnly)
         state.pending={from=state.id,slot=slot}
     else
         local step,reachable=nav.path(observed,p.Position,inside)
-        if not reachable and canRecover and state.exitRetries>0 then
+        local retryFloor=retryNormal and state.frontierRetries[slot] and openFrontier(room,info,slot)
+        if not reachable and (retryFloor or (canRecover and state.exitRetries>0)) then
             local visibleRoom=observedRoom(room)
             step,reachable=nav.visibleFloorPath(visibleRoom,p.Position,inside,p.Size)
-            if not reachable and info.entryPosition and (info.entryPosition-p.Position):Length()>8 then
+            if not reachable and canRecover and info.entryPosition and (info.entryPosition-p.Position):Length()>8 then
                 step,reachable=nav.visibleFloorPath(visibleRoom,p.Position,info.entryPosition,p.Size)
             end
         end

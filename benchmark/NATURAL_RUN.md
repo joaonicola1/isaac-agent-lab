@@ -67,3 +67,10 @@ Uma oportunidade registrada pode terminar em pegar, rerrolar ou voltar depois. J
 Na seed `BBND 6ML0`, a V4 coletou Multidimensional Baby na sala 82. A saída 2 observada estava aberta, mas o controlador manteve seu bloqueio até o limite de 5.400 ticks sem progresso. A revisão experimental `visible-treasure-exit-retry-v6` conserva a base V4 e permite até duas novas tentativas por visita à sala do tesouro, após 45 ticks, quando a porta usada na entrada está visível e aberta. Se a busca habitual falhar outra vez, verifica o piso visível e considera a posição de entrada observada. O teste de regressão simula a recusa da consulta de caminho seguida de uma rota de piso livre.
 
 Na retomada do lote no motor, a mesma seed e variante de sala geraram Glitter Bombs. O controlador emitiu `door_retry` na porta 2 no tick 1262, e o jogo confirmou a entrada na sala 83 no tick 1329. A tentativa derrotou Baby Plum e desceu ao Basement II. As ofertas variaram entre as tentativas com essa seed.
+
+
+### Porta aberta em sala normal
+
+O driver pode selecionar `visible-frontier-retry-v7` em `IsaacAgentPair.navigation_revision`. A revisão preserva o retorno da V6 no tesouro. Em sala normal limpa, se a busca no grafo esgotar as rotas, ela reconsidera portas inéditas marcadas como bloqueadas. A porta precisa estar visível, aberta e destrancada. O agente espera 45 ticks depois do último bloqueio e tenta novamente até duas vezes por porta a cada visita. Se a consulta de caminho falhar, verifica a largura do trajeto no piso visível. O evento `door_retry` registra `open_unvisited_exit`, o número da porta e o da tentativa.
+
+Execute `python tests/check_benchmark_lua.py` para comparar os comandos da V6 e da V7 com a mesma recusa simulada de caminho e 36 posições iniciais. Sem outras rotas, a V7 deu o comando de saída para o chefe em 36 casos e a V6 em zero. Com outra rota atrás da entrada, ambas voltaram por ela em quatro casos. A V7 deu o comando para o chefe em 32 casos, abaixo da meta de 33 nesse segundo cenário. O teste move o personagem quatro unidades por passo. A travessia, o dano e o avanço no motor ainda precisam de validação.

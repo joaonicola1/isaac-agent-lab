@@ -178,6 +178,104 @@ end
 assert(retried,"observe bounded retry after the first engine path failure")
 IsaacAgentPair.stop()
 
+-- Synthetic floor inspired by room 59. Two open doors, one already traversed.
+-- Only the harness knows the scenario and applies the chosen movement at 4 px/tick.
+local v6,v7="visible-treasure-exit-retry-v6","visible-frontier-retry-v7"
+local function trial(revision,id,kind,branchBehind)
+    local elapsed=0
+    local up={Position=Vector(120,40),TargetRoomType=1,IsOpen=function() return true end,IsLocked=function() return false end}
+    local down={Position=Vector(120,200),TargetRoomType=1,IsOpen=up.IsOpen,IsLocked=up.IsLocked}
+    local boss={Position=Vector(240,120),TargetRoomType=5,
+        IsOpen=function() return kind~="closed" or elapsed<3 end,
+        IsLocked=function() return kind=="locked" and elapsed>=3 end}
+    roomId,roomType=72,1
+    room.GetDoor=function(_,slot)
+        if roomId==72 then
+            if branchBehind and slot==2 then return boss end -- leave a frontier behind the visited exit
+            if slot==1 then return up end
+            return nil
+        end
+        if slot==3 then return down end
+        if slot==2 and kind~="visited" then return boss end
+        if slot==0 and kind=="alternative" and elapsed>=45 then return treasureDoor end
+    end
+    Isaac.GetScreenWidth=function() return kind=="hidden" and elapsed>=3 and 230 or 260 end
+    room.IsClear=function() return kind~="uncleared" or elapsed<3 end
+    room.CheckLine=function(_,a,b)
+        return kind=="normal" or (kind=="alternative" and elapsed>=45 and b.X<=80)
+    end
+    room.GetGridCollisionAtPos=function(_,p) return kind=="wall" and p.X>=140 and p.X<=170 and 3 or 0 end
+    player.Position=Vector(120,80)
+    IsaacAgentPair.navigation_revision=revision
+    events={}
+    start(false)
+    assert(events[1].navigation_revision==revision)
+    step()
+    roomId=59
+    player.Position=Vector(120,160)
+    hooks[2]()
+    local cell=(id-260000)%9
+    local shift=math.floor((id-260000)/9)
+    player.Position=room:GetGridPosition(cell%3+5*math.floor(cell/3))
+        +Vector(shift%2==0 and -4 or 4,shift<2 and -4 or 4)
+    local directions={Vector(-4,0),Vector(4,0),Vector(0,-4),Vector(0,4)}
+    local entity={ToPlayer=function() return player end}
+    local reached,alternative,backtrack,returned=false,false,false,false
+    for tick=1,(kind=="wall" and 145 or 120) do
+        elapsed=tick
+        step()
+        for action=0,3 do
+            if hooks[8](nil,entity,0,action)==1 then
+                local pos=player.Position
+                if action==1 and pos.X>=188 and math.abs(pos.Y-120)<10 then reached=true end
+                if action==3 and pos.Y>=148 and math.abs(pos.X-120)<10 then returned=true end
+                if kind=="wall" then error("movement into a sealed route") end
+                player.Position=pos+directions[action+1]
+                break
+            end
+        end
+        if reached or returned then break end
+    end
+    local retries,last=0,2
+    for _,e in ipairs(events) do
+        if e.event=="door_retry" then
+            retries=retries+1
+            assert(e.slot==2 and e.reason=="open_unvisited_exit" and e.attempt==retries)
+            assert(e.tick-last>=45 and retries<=2)
+            last=e.tick
+        elseif e.event=="door" and e.slot==0 then alternative=true
+        elseif e.event=="door" and e.slot==3 then backtrack=true end
+    end
+    IsaacAgentPair.stop()
+    if branchBehind and kind~="normal" then assert(backtrack,"also consider the visited exit") end
+    return reached,retries,alternative,returned
+end
+
+for _,branchBehind in ipairs({false,true}) do
+    for _,revision in ipairs({v6,v7}) do
+        local exits,attempts,returns=0,0,0
+        for id=260000,260035 do
+            local reached,retries,_,returned=trial(revision,id,"free",branchBehind)
+            if reached then exits=exits+1 end
+            if returned then returns=returns+1 end
+            attempts=attempts+retries
+        end
+        print(revision,exits.."/36 boss commands",attempts.." retries",returns.." return commands")
+        assert(returns==(branchBehind and 4 or 0))
+        if revision==v6 then assert(exits==0 and attempts==0)
+        elseif branchBehind then
+            -- Four starts already face a usable normal route. No retry should preempt it.
+            assert(exits==32 and attempts==32)
+        else assert(exits>=33 and attempts==exits) end
+    end
+end
+for _,kind in ipairs({"wall","locked","closed","hidden","uncleared","visited","alternative","normal"}) do
+    local reached,retries,alternative=trial(v7,260004,kind,true)
+    assert(reached==(kind=="normal") and retries==(kind=="wall" and 2 or 0),kind)
+    assert(alternative==(kind=="alternative"),kind)
+end
+print("OK: bounded visible frontier retries, eight controls")
+
 IsaacAgentPair.navigation_revision="visible-plate-brake-v5"
 local oldInclude=include
 function include(name)
