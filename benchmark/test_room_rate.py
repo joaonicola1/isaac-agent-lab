@@ -40,6 +40,18 @@ class RoomRateTest(unittest.TestCase):
         broken = [line.replace('"model_queries": 3', '"model_queries": 0') for line in lines]
         with self.assertRaisesRegex(ValueError, "incompatível"):
             measure_ab(broken)
+
+        challenger = "firelane-short-search-v1"
+        search_log = []
+        for line in lines:
+            line = line.replace("firelane-threat-ab-v1", challenger)
+            if '"event": "end"' in line:
+                overrides = 2 if challenger in line else 0
+                line = line[:-1] + f', "motion_overrides": {overrides}' + "}"
+            search_log.append(line)
+        search_result = measure_ab(search_log, challenger=challenger)
+        self.assertEqual([block["motion_overrides"] for block in search_result], [0, 12, 12, 0])
+        self.assertEqual(search_result[1]["attempts_with_overrides"], 6)
         with self.assertRaisesRegex(ValueError, "vida inicial diferente"):
             measure_ab([lines[0].replace('"starting_hp": 6', '"starting_hp": 5'), *lines[1:]])
 

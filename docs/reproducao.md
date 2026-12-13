@@ -54,6 +54,14 @@ O classificador usa os pesos selecionados no décimo lote da avaliação sintét
 
 Os eventos `ISAAC_BENCH` incluem a identificação da política e do bloco (`condition`). Use `python benchmark/room_rate.py $logPiloto --ab` para auditar a captura. O resumo compara vida inicial, perda em meios corações, desfechos e tempo. `model_queries` conta as chamadas do classificador e `model_rejections` conta quantas retornaram negativo. O mesmo projétil pode gerar consultas e vetos em vários ticks. Capturas anteriores à inclusão do contador indicam consultas como `null`.
 
+## Comparação da busca de esquiva
+
+No piloto de sala, execute `isaacpilot searchab ROOM1 ROOM2`. Com a mesma seed na sessão, o piloto mede seis tentativas por versão em cada sala, alternando qual versão joga primeiro. Fixe a composição do cenário antes do teste, registre os inimigos adicionados quando houver preparação controlada e compare a vida inicial.
+
+A busca mantém a mira e a regra de referência de `firelane-v1`. Quando prevê que esse movimento passa perto de um projétil, compara ficar parado e mover-se nas quatro direções num horizonte de nove ticks. Ela projeta a posição e a velocidade de Isaac, verifica obstáculos e mede a menor folga ao longo dos segmentos de movimento. O modelo de movimento supõe retenção de 0,72 da velocidade por tick e velocidade-alvo de cinco vezes `MoveSpeed`. Essas constantes são hipóteses do piloto. O planejador recalcula a cada tick e prefere o movimento da referência quando não encontra melhora suficiente.
+
+Use `python benchmark/room_rate.py $logPiloto --search-ab` para resumir os quatro blocos. `motion_overrides` conta os ticks em que a busca aplicou um movimento diferente da regra, incluindo ficar parado. O total de intervenções mostra quanto o experimento realmente expôs cada versão a decisões diferentes.
+
 ## Protocolo de comparação
 
 O comparador espera 100 seeds por padrão, uma tentativa por seed e por agente. Use Isaac solo, Normal e as mesmas condições. A vitória exige a morte de Mom em Depths II ou variante elegível, incluindo XL. O placar de vitória é `10.000 − 100 × meios corações perdidos − piso(ticks / 30)`. A classificação compara vitórias primeiro. Em empate, compara a mediana da diferença de placar nas seeds que ambos venceram. O avaliador gerencia o manifesto de seeds reservadas.
