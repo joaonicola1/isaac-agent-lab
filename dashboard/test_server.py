@@ -105,6 +105,47 @@ class CaptureTests(unittest.TestCase):
         rows, _ = capture_data(self.root, self.now + timedelta(seconds=46))
         self.assertEqual(rows[0]["status"], "incomplete")
 
+    def test_controller_final_beats_audit_exit_and_live_updates(self):
+        start = event("RUN", "start", run_id="A", combat_policy="v3", seed="ABCD")
+        audit = event("AUDIT", "start", seed="ABCD", seq=1)
+        exit_event = event("AUDIT", "end", seq=2, outcome="exit")
+        self.write("live.json", json.dumps({
+            "schema_version": 1, "updated_at": self.now.isoformat(),
+            "runs": [{"id": "A", "policy": "v3", "seed": "ABCD", "status": "running"}],
+        }))
+        for raw, expected in (("wall_limit", "timeout"), ("other_ending", "other_ending"),
+                              ("mom", "win")):
+            end = event("RUN", "end", outcome=raw, reason="controller")
+            for suffix in (end, end + exit_event, exit_event + end):
+                with self.subTest(raw=raw, suffix=suffix):
+                    self.write("A.log", start + audit + suffix)
+                    rows, issues = capture_data(self.root, self.now)
+                    self.assertEqual((issues, len(rows)), (0, 1))
+                    row = rows[0]
+                    self.assertEqual((row["status"], row["terminal"], row["reason"]),
+                                     (expected, True, "controller"))
+                    group = metrics(rows)[0][0]
+                    self.assertEqual((group["attempts"], group["wins"]), (1, int(raw == "mom")))
+
+    def test_terminal_consistency_across_manifest_and_sidecar(self):
+        for raw, expected in (("wall_limit", "timeout"), ("other_ending", "other_ending"),
+                              ("unknown", "incomplete"), ("mom", "win")):
+            for source in ("manifest", "sidecar"):
+                with self.subTest(raw=raw, source=source):
+                    self.batch = self.root / (raw + "-" + source)
+                    self.batch.mkdir()
+                    if source == "manifest":
+                        self.write("live.json", json.dumps({"schema_version": 1, "runs": [
+                            {"id": "A", "policy": "v3", "status": raw}]}))
+                    else:
+                        self.write("A.log", event("RUN", "start", run_id="A", combat_policy="v3"))
+                        self.write("A.log.live.json", json.dumps({"state": raw}))
+                    rows, issues = capture_data(self.root, self.now)
+                    self.assertEqual(issues, 0)
+                    row, = [r for r in rows if r["batch"] == self.batch.name]
+                    self.assertEqual((row["status"], row["terminal"]),
+                                     (expected, expected != "incomplete"))
+
     def test_pairs_do_not_join_batches_or_duplicate_attempts(self):
         def attempt(key, batch, policy):
             return {"key": key, "scope": "run", "terminal": True, "batch": batch, "policy": policy,

@@ -21,7 +21,7 @@ MAX_REPLAY = 32 * 1024 * 1024
 LIVE_SECONDS = 45
 FRAME_SECONDS = 5
 MAX_FRAME = 2 * 1024 * 1024
-FINAL = {"death", "win", "timeout", "stalled", "aborted", "exit", "restart", "completed"}
+FINAL = {"death", "win", "timeout", "stalled", "aborted", "exit", "restart", "completed", "other_ending"}
 ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/dashboard.css": ("dashboard.css", "text/css; charset=utf-8"),
@@ -55,7 +55,7 @@ def read_json(path, root):
 
 
 def live_state(state, updated, now):
-    state = {"mom": "win", "active": "running", "pending": "queued"}.get(state, state)
+    state = outcome({"active": "running", "pending": "queued"}.get(state, state))
     if state in FINAL:
         return state
     try:
@@ -69,7 +69,8 @@ def live_state(state, updated, now):
 
 
 def outcome(value):
-    return {"mom": "win", "victory": "win", "stall": "stalled", "quit": "exit"}.get(value, value)
+    return {"mom": "win", "victory": "win", "stall": "stalled",
+            "quit": "exit", "wall_limit": "timeout"}.get(value, value)
 
 
 def summarize(events):
@@ -365,7 +366,8 @@ def capture_data(root, now):
             for idx, row in enumerate(attempts, 1):
                 row.update(key=f"{batch}/{path.name}/{idx}", batch=batch, file=path.name)
                 if side and idx == len(attempts) and not row["terminal"]:
-                    row["status"] = live_state(text(side.get("state")), side.get("heartbeat_utc"), now)
+                    status = live_state(text(side.get("state")), side.get("heartbeat_utc"), now)
+                    row.update(status=status, terminal=status in FINAL)
                     row["pair"] = text(side.get("pair_id"))
                 batch_rows.append(row)
         for filename, callback in (
