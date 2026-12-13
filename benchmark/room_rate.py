@@ -132,8 +132,12 @@ def summarize_aim(ends):
 
 
 def measure_ab(lines, challenger="firelane-threat-ab-v1", *, aim=False):
+    contact = challenger == "firelane-short-search-contact-v3"
     aim_bias = challenger == "firelane-short-search-aim-v2"
-    baseline = "firelane-short-search-v1" if aim_bias else "firelane-v1"
+    if contact:
+        baseline = "firelane-short-search-aim-v2"
+    else:
+        baseline = "firelane-short-search-v1" if aim_bias else "firelane-v1"
     blocks = {}
     for event in records(lines):
         condition = event.get("condition")
@@ -176,7 +180,7 @@ def measure_ab(lines, challenger="firelane-threat-ab-v1", *, aim=False):
             result["attempts_with_rejections"] = sum(event["model_rejections"] > 0 for event in ends)
         else:
             result["model_queries"] = None
-        if aim_bias or challenger == "firelane-short-search-v1":
+        if contact or aim_bias or challenger == "firelane-short-search-v1":
             overrides = [event.get("motion_overrides") for event in ends]
             if any(type(count) is not int or count < 0 for count in overrides):
                 raise ValueError("contador de mudanças de movimento ausente ou inválido")
@@ -192,7 +196,15 @@ def measure_ab(lines, challenger="firelane-threat-ab-v1", *, aim=False):
                 raise ValueError("a busca anterior registrou preferência por linha de tiro")
             result["aim_overrides"] = sum(aim_overrides)
             result["attempts_with_aim_overrides"] = sum(count > 0 for count in aim_overrides)
-        if aim or aim_bias:
+        if contact:
+            contact_overrides = [event.get("contact_overrides") for event in ends]
+            if any(type(count) is not int or count < 0 for count in contact_overrides):
+                raise ValueError("contador de esquivas de contato inválido")
+            if policy == baseline and any(contact_overrides):
+                raise ValueError("a busca anterior registrou esquivas da camada de contato")
+            result["contact_overrides"] = sum(contact_overrides)
+            result["attempts_with_contact_overrides"] = sum(count > 0 for count in contact_overrides)
+        if aim or aim_bias or contact:
             result["aim"] = summarize_aim(ends)
         summary.append(result)
     rooms = [result["room"] for result in summary]
@@ -211,10 +223,13 @@ def main():
     mode.add_argument("--search-ab", action="store_true", help="resume os quatro blocos do comando isaacpilot searchab")
     mode.add_argument("--aim-ab", action="store_true", help="resume o A/B da busca com rastreio de mira")
     mode.add_argument("--aim-bias-ab", action="store_true", help="compara a busca com e sem preferência de mira")
+    mode.add_argument("--contact-ab", action="store_true", help="compara a busca com e sem a camada de esquiva de contato")
     args = parser.parse_args()
     try:
         with args.log.open(encoding="utf-8-sig", errors="replace") as stream:
-            if args.aim_bias_ab:
+            if args.contact_ab:
+                result = measure_ab(stream, challenger="firelane-short-search-contact-v3")
+            elif args.aim_bias_ab:
                 result = measure_ab(stream, challenger="firelane-short-search-aim-v2")
             elif args.search_ab or args.aim_ab:
                 result = measure_ab(stream, challenger="firelane-short-search-v1", aim=args.aim_ab)
