@@ -549,3 +549,41 @@ for _,revision in ipairs({"off","visible-plain-poop-v1","visible-selective-poop-
     IsaacAgentPair.stop()
 end
 print("OK: driver selects each obstacle arm at run start")
+
+-- A boss exit should only override movement after a continuous stalled approach.
+do
+    GridEntityType.GRID_TRAPDOOR=17
+    local trap={GetType=function() return GridEntityType.GRID_TRAPDOOR end}
+    room.GetType=function() return RoomType.ROOM_BOSS end
+    room.IsClear=function() return true end
+    room.GetGridWidth=function() return 5 end
+    room.GetGridSize=function() return 25 end
+    room.GetGridPosition=function(_,i) return Vector(40+40*(i%5),40+40*math.floor(i/5)) end
+    room.GetGridIndex=function(_,p) return math.floor((p.X-20)/40)+5*math.floor((p.Y-20)/40) end
+    room.GetGridEntity=function(_,i) if i==7 then return trap end end
+    room.GetGridCollisionAtPos=function() return 0 end
+    room.CheckLine=function() return true end
+    Isaac.GetRoomEntities=function() return {} end
+    player.Position=Vector(120,200)
+    local function move(action) return hooks[8](nil,collider,InputHook.GET_ACTION_VALUE,action) end
+    for _,active in ipairs({false,true}) do
+        IsaacAgentPair={seed=-7,run_id="trap",policy="v3",finish=finish,
+            trap_revision=active and "visible-trap-detour-v1" or nil}
+        events={}
+        start(false)
+        for i=1,45 do hooks[3]() end
+        assert(move(ButtonAction.ACTION_UP)==1)
+        hooks[3]()
+        if active then
+            assert(events[#events].event=="trap_detour" and events[#events].attempt==1)
+            assert(move(ButtonAction.ACTION_RIGHT)==1)
+            hooks[2]()
+            hooks[3]()
+            assert(move(ButtonAction.ACTION_UP)==1,"detour must not leak across visits")
+        else
+            assert(move(ButtonAction.ACTION_UP)==1,"unchanged default")
+        end
+        IsaacAgentPair.stop()
+    end
+    print("OK: boss exit follows the normal input hook, opt-in only, reset on entry")
+end

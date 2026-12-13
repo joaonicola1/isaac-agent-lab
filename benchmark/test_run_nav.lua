@@ -100,3 +100,23 @@ for _,limit in ipairs({600,350}) do
     end
 end
 print("OK: 12 stalled approaches, 12 detours and 12 unobstructed controls")
+
+arena.limit=600
+local memory,attempts=nil,0
+for tick=1,420 do
+    local direction,route,event=nav.trapStep(arena,Vector(320,380),goal,10,tick,memory,"up")
+    if event then
+        attempts=attempts+1
+        assert(direction==(attempts==1 and "right" or "left"))
+    end
+    if tick==420 then assert(direction=="up") end
+    memory=route
+end
+assert(attempts==2,"stop overriding after two stalled detours")
+function arena:GetGridCollisionAtPos(p) return math.abs(p.X-320)>20 and 1 or 0 end
+memory=nil
+for tick=1,100 do
+    local direction,route,event=nav.trapStep(arena,Vector(320,380),goal,10,tick,memory,"up")
+    assert(direction=="up" and not event,"do not turn into pits or solid blocks")
+    memory=route
+end
