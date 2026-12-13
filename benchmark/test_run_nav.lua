@@ -10,6 +10,10 @@ assert(nav.frontier(graph,21)==0,"walk back out of a dead end")
 assert(nav.frontier(graph,20)==0,"explore the remaining door instead of ping-pong")
 graph[20].blocked[0]=true
 assert(nav.frontier(graph,20)==nil,"terminate exhausted graph search, including slot zero")
+graph[20].needsSurvey=true
+local returnSlot,reason=nav.frontier(graph,21)
+assert(returnSlot==0 and reason=="survey_large_room","leave the looted dead end to survey a visited scrolling room")
+assert(nav.frontier(graph,20)==nil,"scout locally on return instead of re-entering the looted room")
 
 function Vector(x,y) return {X=x,Y=y} end
 GridCollisionClass={COLLISION_NONE=0}
@@ -29,3 +33,13 @@ assert(not ok and step==nil,"unreachable pickup")
 step,ok=nav.path(room,Vector(20,20),Vector(30,20))
 assert(ok and step=="right","approach a pedestal within the destination tile")
 print("OK: treasure priority, backtracking, blocked doors, reachable approach and grid detour")
+room.walls={}
+local memory={cells={},edges={}}
+local left=function(p) return p.X<90 end
+local right=function(p) return p.X>=60 end
+nav.observe(room,left,memory)
+nav.observe(room,right,memory)
+local remembered=nav.remembered(room,right,memory)
+step,ok=nav.path(remembered,Vector(100,20),Vector(20,20))
+assert(ok and step=="left","walk back to a previously observed off-screen door via known edges")
+print("OK: exhausted large-room frontier and remembered visible geometry")

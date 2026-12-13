@@ -3,7 +3,20 @@ local game,json = Game(),require("json")
 local fight,nav=include("run_firelane"),include("run_nav")
 local setting=include("run_settings")
 local search=setting~="original" and include("run_short_search") or nil
-local state,walk,shot
+local breach=setting=="driver" and include("run_breach") or nil
+local breachId="visible-plate-breach-v4"
+local brakeId="visible-plate-brake-v5"
+local function breachReady(revision)
+    return type(breach)=="table" and breach.id==breachId and type(breach.tick)=="function" and type(breach.plan)=="function"
+        and (revision~=brakeId or breach.brakeId==brakeId)
+end
+if setting=="driver" then
+    Isaac.DebugString("ISAAC_RUN_MODULE "..json.encode({module="run_breach",ready=breachReady(),
+        expected=breachId,brake_ready=breachReady(brakeId),actual=type(breach)=="table" and breach.id or false,
+        plan=type(breach)=="table" and type(breach.plan) or "missing",
+        tick=type(breach)=="table" and type(breach.tick) or "missing"}))
+end
+local state,walk,shot,bomb
 local A=ButtonAction
 local moves={left=A.ACTION_LEFT,right=A.ACTION_RIGHT,up=A.ACTION_UP,down=A.ACTION_DOWN}
 local shots={left=A.ACTION_SHOOTLEFT,right=A.ACTION_SHOOTRIGHT,up=A.ACTION_SHOOTUP,down=A.ACTION_SHOOTDOWN}
@@ -14,6 +27,7 @@ local function log(event,data)
     local level=game:GetLevel()
     data.v,data.event,data.tick="run-v1",event,state.tick
     data.combat_policy,data.run_id=state.policyId,state.runId
+    data.navigation_revision=state.navRevision
     data.stage,data.stage_type,data.room_id=level:GetStage(),level:GetStageType(),level:GetCurrentRoomIndex()
     Isaac.DebugString("ISAAC_RUN "..json.encode(data))
 end
@@ -77,7 +91,11 @@ local function enter()
         state.graph,state.floor,pending={},floor,nil
     end
     local fresh=not state.graph[id]
-    local info=state.graph[id] or {doors={},links={},blocked={}}
+    local info=state.graph[id] or {doors={},links={},blocked={},positions={},covered={}}
+    if fresh and (room:GetGridWidth()>15 or room:GetGridSize()>135) then
+        info.needsSurvey=true
+        info.survey={cells={},edges={}}
+    end
     state.graph[id]=info
     if fresh then state.progress=state.tick end
     if pending and pending.from~=id then
@@ -90,10 +108,14 @@ local function enter()
                 if d<distance then back,distance=slot,d end
             end
         end
-        if back then info.links[back]=pending.from end
+        if back then info.links[back],info.entrySlot=pending.from,back end
     end
     state.id,state.pending,state.focus,state.hpSeen=id,nil,nil,{}
-    state.skipped,state.covered,state.pedestals={},{},{}
+    state.skipped,state.covered,state.pedestals={},info.covered,{}
+    state.navReason,state.exploreGoal,state.surveyCell=nil,nil,nil
+    state.plateAttempts={}
+    if info.breach then info.breach.task=nil end
+    bomb=false
     walk,shot=nil,nil
     log("room",{room_type=room:GetType(),new_room=fresh})
 end
@@ -114,12 +136,20 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED,function(_,continued)
         selected=pair.policy
     end
     if search and (game:GetLevel():GetStage()~=LevelStage.STAGE1_1 or (selected~="v2" and selected~="v3")) then return end
+    local revision=pair and pair.navigation_revision
+    local wantsBreach=revision==breachId or revision==brakeId
+    if wantsBreach and not breachReady(revision) then
+        Isaac.DebugString("ISAAC_RUN_MODULE "..json.encode({module="run_breach",ready=false,reason="arm_rejected",run_id=pair.run_id}))
+        return
+    end
     local policyId,choose=fight.id,nil
     if selected=="v2" then policyId,choose=search.aimId,search.chooseWithAim
     elseif selected=="v3" then policyId,choose=search.contactId,search.chooseWithContact end
     state={tick=0,progress=0,mode="start",nItems=p:GetCollectibleCount(),hp=health(p),
         hpLoss=0,contactOverrides=0,policyId=policyId,choose=choose,notify=pair and pair.finish,
-        runId=pair and pair.run_id,pair=pair}
+        runId=pair and pair.run_id,pair=pair,
+        navRevision=pair and pair.navigation_revision=="visible-frontier-v2" and "visible-frontier-v2" or "visible-plate-retry-v3"}
+    if wantsBreach then state.navRevision,state.usesBreach=revision,true end
     if pair then
         local active=state
         pair.stop=function()
@@ -199,25 +229,47 @@ local function useTrap(room,observed,p)
     return false
 end
 
-local function traverse(room,observed,p)
+local function seeDoors(room,p)
     local info=state.graph[state.id]
     for slot=0,7 do
         local d=room:GetDoor(slot)
         if d and onScreen(d.Position) then
             local rank=doorRanks[d.TargetRoomType]
-            if rank and (d:IsOpen() or (d.TargetRoomType==RoomType.ROOM_TREASURE and d:IsLocked() and p:GetNumKeys()>0)) then
+            info.positions[slot]={pos=d.Position,type=d.TargetRoomType}
+            if rank and (d:IsOpen() or (not room:IsClear() and not d:IsLocked()) or
+                (d.TargetRoomType==RoomType.ROOM_TREASURE and d:IsLocked() and p:GetNumKeys()>0)) then
                 info.doors[slot]=rank
             else info.doors[slot]=nil end
         end
     end
-    local slot=nav.frontier(state.graph,state.id)
-    if slot==nil then return false end
-    local d=room:GetDoor(slot)
-    if not d or not onScreen(d.Position) then return false end
+end
+
+local function traverse(room,observed,p,openOnly)
+    local info=state.graph[state.id]
+    local slot,reason=nav.frontier(state.graph,state.id)
+    if slot==nil and room:GetType()==RoomType.ROOM_TREASURE then slot,reason=info.entrySlot,"treasure_return" end
+    if openOnly then
+        local proposed=slot and room:GetDoor(slot)
+        if not proposed or not onScreen(proposed.Position) or not proposed:IsOpen() then
+            slot=nil
+            -- Prefer unwalked open doors in an uncleared room; a known exit can also release Isaac.
+            for candidate=0,7 do
+                local door=room:GetDoor(candidate)
+                if door and onScreen(door.Position) and door:IsOpen() and info.doors[candidate] and not info.blocked[candidate] then
+                    if slot==nil or not info.links[candidate] then slot=candidate end
+                    if not info.links[candidate] then break end
+                end
+            end
+        end
+        reason="open_exit_no_visible_target"
+    end
+    state.navReason=reason
+    local dest=slot and info.positions[slot]
+    if not dest or info.blocked[slot] then return false end
     local facing=outward[slot%4+1]
-    local inside=d.Position-facing*40
-    local age=focus("door:"..slot,"door",{slot=slot,target_type=d.TargetRoomType})
-    if age>330 then info.blocked[slot]=true; state.pending=nil; return false end
+    local inside=dest.pos-facing*40
+    local age=focus("door:"..slot,"door",{slot=slot,target_type=dest.type,reason=reason,remembered=not onScreen(dest.pos)})
+    if age>330 then info.blocked[slot]=true; state.pending=nil; state.navReason="door_timeout"; return false end
     local delta=p.Position-inside
     local offset=delta:Dot(facing)
     local across=math.abs(delta.X*facing.Y-delta.Y*facing.X)
@@ -226,11 +278,136 @@ local function traverse(room,observed,p)
         state.pending={from=state.id,slot=slot}
     else
         local step,reachable=nav.path(observed,p.Position,inside)
-        if not reachable then info.blocked[slot]=true; return false end
+        if not reachable then info.blocked[slot]=true; state.navReason="door_path_blocked"; return false end
         walk=step
     end
     state.mode="door"
     return true
+end
+
+local function pressurePlates(room)
+    local plates={}
+    for i=0,room:GetGridSize()-1 do
+        if onScreen(room:GetGridPosition(i)) then
+            local grid=room:GetGridEntity(i)
+            if grid and grid:GetType()==GridEntityType.GRID_PRESSURE_PLATE then
+                plates[#plates+1]={index=i,variant=grid:GetVariant(),state=grid.State}
+            end
+        end
+    end
+    return plates
+end
+
+local function plateGeometry(room,p,index)
+    local cells,edges,features={},{},{}
+    local w,n=room:GetGridWidth(),room:GetGridSize()
+    for i=0,n-1 do
+        local pos=room:GetGridPosition(i)
+        if onScreen(pos) and room:IsPositionInRoom(pos,0) then
+            cells[i+1]=string.format("%x",room:GetGridCollisionAtPos(pos))
+            local mask=0
+            for k,j in ipairs({i-1,i+1,i-w,i+w}) do
+                if j>=0 and j<n and math.abs(i%w-j%w)<=1 then
+                    local b=room:GetGridPosition(j)
+                    if onScreen(b) and room:IsPositionInRoom(b,0) and room:CheckLine(pos,b,0,0,false,false) then
+                        mask=mask | (1<<(k-1))
+                    end
+                end
+            end
+            edges[i+1]=string.format("%x",mask)
+            local g=room:GetGridEntity(i)
+            if g then features[#features+1]=string.format("%d:%d:%d:%d",i,g:GetType(),g:GetVariant(),g.State) end
+        else cells[i+1],edges[i+1]=".","." end
+    end
+    log("plate_geometry",{origin=room:GetGridIndex(p.Position),target=index,width=w,
+        collision_cells=table.concat(cells),ground_edges=table.concat(edges),features=table.concat(features,",")})
+end
+
+-- A compulsory switch is recognized only in a single-screen room with every exit observed closed.
+local function closedExits(room)
+    if room:GetGridWidth()>15 or room:GetGridSize()>135 then return false end
+    local found=false
+    for slot=0,7 do
+        local door=room:GetDoor(slot)
+        if door then
+            if not onScreen(door.Position) or door:IsOpen() then return false end
+            found=true
+        end
+    end
+    return found
+end
+
+local function breachContext(room,observed,p,liveBomb)
+    local info=state.graph[state.id]
+    info.breach=info.breach or {}
+    local function kind(i)
+        if not onScreen(room:GetGridPosition(i)) then return end
+        local grid=room:GetGridEntity(i)
+        return grid and grid:GetType()
+    end
+    function observed:PlainRock(i)
+        return kind(i)==GridEntityType.GRID_ROCK and
+            self:GetGridCollisionAtPos(self:GetGridPosition(i))~=GridCollisionClass.COLLISION_NONE
+    end
+    function observed:HazardAt(i)
+        local t=kind(i)
+        return t and (t==GridEntityType.GRID_SPIKES or t==GridEntityType.GRID_SPIKES_ONOFF or t==GridEntityType.GRID_SPIDERWEB)
+    end
+    function observed:BlastFeature(i)
+        local t=kind(i)
+        return t and (t==GridEntityType.GRID_TNT or t==GridEntityType.GRID_ROCK_BOMB or t==GridEntityType.GRID_ROCK_SPIDER)
+    end
+    return {session=info.breach,room=observed,player=p,hp=state.hp,nav=nav,tick=state.tick,liveBomb=liveBomb,note=log,brake=state.navRevision==brakeId}
+end
+
+local function handleBreach(ctx)
+    local active,direction,deploy,reason=breach.tick(ctx)
+    if active then state.mode,state.navReason,walk,bomb="plate",reason,direction,deploy end
+    return active
+end
+
+local function pressPlate(room,observed,p,plates,ctx)
+    for _,plate in ipairs(plates) do
+        local key="plate:"..plate.index
+        if plate.variant==0 and plate.state==0 then
+            local target=room:GetGridPosition(plate.index)
+            if state.navRevision=="visible-frontier-v2" then
+                if not state.skipped[key] then
+                    local step,ok=nav.path(observed,p.Position,target)
+                    if ok and focus(key,"plate",{index=plate.index,variant=plate.variant,state=plate.state})<240 then
+                        state.mode,state.navReason,walk="plate","visible_unpressed_floor_switch",step
+                        return true
+                    end
+                    state.skipped[key]=true
+                end
+            else
+                local origin=room:GetGridIndex(p.Position)
+                local attempt=state.plateAttempts[key]
+                if nav.retryPlate(attempt,origin,state.tick) or (ctx and ctx.session.task) then
+                    local step,ok,method=nav.platePath(observed,p.Position,target,p.Size)
+                    attempt=attempt or {}
+                    state.plateAttempts[key]=attempt
+                    if method~="engine_path" and not attempt.snapshot then
+                        plateGeometry(room,p,plate.index)
+                        attempt.snapshot=true
+                    end
+                    if ok then
+                        -- Keep recomputing the next walking command while the destination is reachable.
+                        attempt.tick,attempt.origin=state.tick-15,origin
+                        focus(key,"plate",{index=plate.index,variant=plate.variant,state=plate.state,method=method})
+                        state.mode,state.navReason,walk="plate",method,step
+                        return true
+                    end
+                    attempt.tick,attempt.origin=state.tick,origin
+                    if ctx and closedExits(room) then
+                        ctx.target=target
+                        if handleBreach(ctx) then return true end
+                    end
+                end
+            end
+        end
+    end
+    return false
 end
 
 -- In scrolling rooms walk to visible unvisited cells to bring more into view.
@@ -246,10 +423,20 @@ local function explore(room,p)
         end
     end
     table.sort(candidates,function(a,b) return a.d<b.d end)
+    local selected=false
     for _,c in ipairs(candidates) do
         local step,ok=nav.path(room,p.Position,c.pos)
-        if ok then walk=step; break end
+        if ok and step then
+            if state.exploreGoal~=c.i then
+                state.exploreGoal,state.exploreSince,state.exploreDistance=c.i,state.tick,c.d
+            elseif c.d+16<state.exploreDistance then
+                state.exploreSince,state.exploreDistance=state.tick,c.d
+            end
+            if state.tick-state.exploreSince<90 then walk,selected=step,true; break end
+            state.covered[c.i]=true
+        end
     end
+    if not selected then state.graph[state.id].needsSurvey=false end
     state.mode="explore"
 end
 
@@ -264,7 +451,8 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
         if state.focus and state.focus:match("^pedestal:") then state.skipped[state.focus]=true end
     end
     state.nItems=n
-    walk,shot=nil,nil
+    walk,shot,bomb=nil,nil,false
+    local liveBomb=false
     local targets,projectiles,pickups={},{},{}
     for _,e in ipairs(Isaac.GetRoomEntities()) do
         if visible(e) then
@@ -275,6 +463,8 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
                 state.hpSeen[e.Index]=e.HitPoints
             elseif e.Type==EntityType.ENTITY_PROJECTILE and not e:ToProjectile():HasProjectileFlags(ProjectileFlags.CANT_HIT_PLAYER) then
                 projectiles[#projectiles+1]=e
+            elseif e.Type==EntityType.ENTITY_BOMB and state.usesBreach then
+                liveBomb=true
             elseif e.Type==EntityType.ENTITY_PICKUP then
                 local rank=desirability(p,e)
                 if rank then pickups[#pickups+1]={priority=rank,distance=(e.Position-p.Position):LengthSquared(),entity=e} end
@@ -282,17 +472,56 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
         end
     end
     local observed=observedRoom(room)
-    if not room:IsClear() or #projectiles>0 then
+    local info=state.graph[state.id]
+    local travel=observed
+    if info.survey then
+        local cell=room:GetGridIndex(p.Position)
+        if cell~=state.surveyCell or state.tick%30==0 then
+            nav.observe(room,onScreen,info.survey)
+            state.surveyCell=cell
+        end
+        travel=nav.remembered(room,onScreen,info.survey)
+    end
+    seeDoors(room,p)
+    local ctx=state.usesBreach and breachContext(room,observed,p,liveBomb) or nil
+    if ctx and ctx.session.spent and not ctx.session.plateObserved then
+        local index=ctx.session.plate
+        if onScreen(room:GetGridPosition(index)) then
+            local grid=room:GetGridEntity(index)
+            if grid and grid:GetType()==GridEntityType.GRID_PRESSURE_PLATE and grid.State~=0 then
+                ctx.session.plateObserved=true
+                log("plate_breach_switch",{plate=index,plate_state=grid.State,clear=room:IsClear(),hp=hp})
+            end
+        end
+    end
+    local plates
+    if (not room:IsClear() and #targets>0) or #projectiles>0 then
         local rejected,queries,changed,aimChanged,contactChanged
         walk,shot,state.mode,rejected,queries,changed,aimChanged,contactChanged=
             fight.decide(observed,p,targets,projectiles,nil,state.choose)
         if contactChanged then state.contactOverrides=state.contactOverrides+1 end
         if not walk and not shot and #projectiles==0 and state.mode~="dodge" then explore(observed,p) end
-    elseif not collect(observed,p,pickups) and not useTrap(room,observed,p) and not traverse(room,observed,p) then
-        explore(observed,p)
+    elseif ctx and ctx.session.task and ctx.session.task.phase=="retreat" and handleBreach(ctx) then
+        -- Keep retreating even when the rock disappears before the bomb entity is gone.
+    elseif not room:IsClear() then
+        plates=pressurePlates(room)
+        if not pressPlate(room,observed,p,plates,ctx) and not traverse(room,travel,p,true) then explore(travel,p) end
+    elseif not collect(observed,p,pickups) and not useTrap(room,observed,p) and not traverse(room,travel,p) then
+        explore(travel,p)
     end
     if state.tick%150==0 then
+        local doors={}
+        for slot=0,7 do
+            local d=room:GetDoor(slot)
+            if d and onScreen(d.Position) then
+                doors[#doors+1]={slot=slot,type=d.TargetRoomType,open=d:IsOpen(),locked=d:IsLocked(),
+                    visited=info.links[slot]~=nil,blocked=info.blocked[slot] or false}
+            end
+        end
+        plates=plates or pressurePlates(room)
         log("progress",{mode=state.mode,x=p.Position.X,y=p.Position.Y,enemies=#targets,
+            clear=room:IsClear(),nav_reason=state.navReason,walk=walk or "stay",cell=room:GetGridIndex(p.Position),
+            visible_doors=#doors>0 and doors or json.EMPTY_ARRAY,plates=#plates>0 and plates or json.EMPTY_ARRAY,
             hp=hp,keys=p:GetNumKeys(),bombs=p:GetNumBombs(),coins=p:GetNumCoins(),items=n,
             idle_ticks=state.tick-state.progress,hp_loss=state.hpLoss,contact_overrides=state.contactOverrides})
     end
@@ -316,8 +545,11 @@ end,EntityType.ENTITY_PLAYER)
 mod:AddCallback(ModCallbacks.MC_POST_GAME_END,function(_,died) finish(died and "death" or "other_ending","game_end") end)
 mod:AddCallback(ModCallbacks.MC_PRE_GAME_EXIT,function() finish("exit","game_exit") end)
 mod:AddCallback(ModCallbacks.MC_INPUT_ACTION,function(_,entity,hook,action)
-    if not state or not entity or not entity:ToPlayer() or action<0 or action>7 then return end
-    local chosen=action==moves[walk] or action==shots[shot]
+    if not state or not entity or not entity:ToPlayer() then return end
+    local chosen
+    if state.usesBreach and action==A.ACTION_BOMB then chosen=bomb==true
+    elseif action>=0 and action<=7 then chosen=action==moves[walk] or action==shots[shot]
+    else return end
     if hook==InputHook.GET_ACTION_VALUE then return chosen and 1.0 or 0.0 end
     return chosen
 end)

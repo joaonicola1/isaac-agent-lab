@@ -13,7 +13,9 @@ local hooks,events={},{}
 ModCallbacks={MC_POST_GAME_STARTED=1,MC_POST_NEW_ROOM=2,MC_POST_UPDATE=3,MC_POST_NPC_DEATH=4,
     MC_POST_ENTITY_KILL=5,MC_POST_GAME_END=6,MC_PRE_GAME_EXIT=7,MC_INPUT_ACTION=8}
 function RegisterMod() return {AddCallback=function(_,id,callback) hooks[id]=callback end} end
+local initialLoad=true
 function include(name)
+    if name=="run_breach" and not initialLoad then return {} end
     if name=="run_settings" then return "driver" end
     if name=="run_firelane" then return dofile("benchmark/room_mod/firelane.lua") end
     if name=="run_short_search" then return dofile("benchmark/room_mod/short_search.lua") end
@@ -32,7 +34,8 @@ function player:IsDead() return self.hp==0 end
 function player:GetCollectibleCount() return 0 end
 function player:GetPlayerType() return 0 end
 local room={GetType=function() return 1 end,IsClear=function() return false end,CheckLine=function() return true end,
-    GetGridCollisionAtPos=function() return 0 end,IsPositionInRoom=function() return true end}
+    GetGridCollisionAtPos=function() return 0 end,IsPositionInRoom=function() return true end,
+    GetGridWidth=function() return 15 end,GetGridSize=function() return 135 end,GetDoor=function() return nil end}
 local level={stage=1,GetStageType=function() return 0 end,GetCurrentRoomIndex=function() return 84 end}
 function level:GetStage() return self.stage end
 local seed={GetStartSeed=function() return -7 end,GetStartSeedString=function() return "TEST SEED" end}
@@ -44,6 +47,9 @@ function Game() return {Difficulty=0,Challenge=0,GetNumPlayers=function() return
 Isaac={GetPlayer=function() return player end,DebugString=function() end,GetRoomEntities=function() return {enemy} end,
     WorldToScreen=function(p) return p end,GetScreenWidth=function() return 240 end,GetScreenHeight=function() return 240 end}
 dofile("benchmark/run_mod/main.lua")
+initialLoad=false
+assert(events[#events].module=="run_breach" and events[#events].ready)
+events={}
 local function start(continued) hooks[1](nil,continued) end
 local step=hooks[3]
 local outcomes={}
@@ -78,3 +84,67 @@ assert(ending.run_id=="S1-V3" and ending.combat_policy=="firelane-short-search-c
 assert(ending.contact_overrides==1 and ending.hp_loss==0 and ending.outcome=="wall_limit")
 assert(#outcomes==2 and not IsaacAgentPair.stop)
 print("OK: paired full-run controller, canonical fight, guard, terminal health, per-run counters and driver signal")
+
+-- An uncleared normal room has no visible hostile entity; a standard plate is visible.
+GridEntityType={GRID_PRESSURE_PLATE=20}
+local plate={State=0,GetType=function() return 20 end,GetVariant=function() return 0 end}
+room.GetGridSize=function() return 9 end
+room.GetGridWidth=function() return 3 end
+function room:GetGridPosition(i) return Vector(80+40*(i%3),80+40*math.floor(i/3)) end
+function room:GetGridIndex(p) return math.floor((p.X-60)/40)+3*math.floor((p.Y-60)/40) end
+room.GetGridEntity=function(_,i) if i==4 then return plate end end
+Isaac.GetRoomEntities=function() return {} end
+IsaacAgentPair={seed=-7,run_id="S3-V3",policy="v3",finish=finish}
+start(false)
+step()
+assert(events[#events].event=="plate" and events[#events].index==4,"unpressed ordinary plate is approached")
+plate.State=3
+local openDoor={Position=Vector(200,120),TargetRoomType=1,IsOpen=function() return true end,IsLocked=function() return false end}
+room.GetDoor=function(_,i) if i==2 then return openDoor end end
+step()
+assert(events[#events].event=="door" and events[#events].reason=="open_exit_no_visible_target",
+    "physically open door can be used without declaring room clear")
+print("OK: uncleared empty room uses visible switch and open exit by movement")
+
+-- The first approach on entry has no connected floor. Later the camera/origin
+-- changes; the plate must not be blacklisted for the remainder of the visit.
+IsaacAgentPair.stop()
+start(false)
+plate.State=0
+local isolated=true
+room.GetDoor=function() return nil end
+room.CheckLine=function() return false end
+function room:GetGridCollisionAtPos(p)
+    local i=self:GetGridIndex(p)
+    return isolated and i~=0 and i~=4 and 3 or 0
+end
+player.Position=room:GetGridPosition(0)
+step()
+assert(events[#events].event=="plate_geometry","observe the first failed engine query")
+isolated=false
+player.Position=room:GetGridPosition(1)
+step()
+assert(events[#events].event=="plate" and events[#events].method=="visible_ground",
+    "retry after moving; approach plate using actual visible passable ground")
+assert(events[#events].navigation_revision=="visible-plate-retry-v3")
+print("OK: plate retry after transient rejection and independent visible-collision check")
+
+IsaacAgentPair.stop()
+IsaacAgentPair.navigation_revision="visible-plate-breach-v4"
+start(false)
+assert(events[#events].navigation_revision=="visible-plate-breach-v4" and IsaacAgentPair.stop)
+IsaacAgentPair.stop()
+IsaacAgentPair.navigation_revision="visible-plate-brake-v5"
+start(false)
+assert(events[#events].navigation_revision=="visible-plate-brake-v5" and IsaacAgentPair.stop)
+IsaacAgentPair.stop()
+local oldInclude=include
+function include(name)
+    if name=="run_breach" then return {id="visible-plate-breach-v4"} end
+    return oldInclude(name)
+end
+dofile("benchmark/run_mod/main.lua")
+assert(events[#events].module=="run_breach" and not events[#events].ready)
+start(false)
+assert(events[#events].reason=="arm_rejected" and not IsaacAgentPair.stop)
+print("OK: resolve breach at load, reject invalid native module before arming")
