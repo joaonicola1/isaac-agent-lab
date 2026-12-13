@@ -35,6 +35,48 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual(rows[0]["scope"], "diagnostic")
         self.assertEqual(metrics(rows), ([], []))
 
+    def test_manifest_scope_is_independent_of_log_arrival(self):
+        manifest = json.dumps({
+            "schema_version": 1, "updated_at": self.now.isoformat(),
+            "runs": [
+                {"id": "A", "seed": "ABCD", "policy": "v2", "status": "win",
+                 "stage": 5, "damage_half_hearts": 2, "pair_id": "P"},
+                {"id": "B", "seed": "ABCD", "policy": "v3", "status": "death",
+                 "stage": 1, "damage_half_hearts": 5, "pair_id": "P"},
+                {"id": "C", "seed": "EFGH", "policy": "v3", "status": "running"},
+            ],
+        })
+        folders = ("detour-ab", "baus-controlados", "placa", "correcao-exploracao")
+        batches = [self.batch, *(self.root / ("test-" + name) for name in folders)]
+        for folder in batches:
+            folder.mkdir(exist_ok=True)
+            (folder / "live.json").write_text(manifest, encoding="utf-8")
+        for phase in ("manifest", "partial", "one_log", "both_logs", "all_logs"):
+            for folder in batches:
+                if phase == "all_logs":
+                    active = event("RUN", "start", run_id="C", seed="EFGH", combat_policy="v3")
+                    (folder / "C.log").write_text(active, encoding="utf-8")
+                if phase == "partial":
+                    (folder / "A.log").write_text('ISAAC_RUN {"event":', encoding="utf-8")
+                if phase in ("one_log", "both_logs"):
+                    name = "A" if phase == "one_log" else "B"
+                    start = event("RUN", "start", run_id=name, seed="ABCD",
+                                  combat_policy="v2" if name == "A" else "v3")
+                    (folder / (name + ".log")).write_text(start, encoding="utf-8")
+            with self.subTest(phase=phase):
+                rows, issues = capture_data(self.root, self.now)
+                self.assertEqual(issues, 0)
+                self.assertEqual(len(rows), 3 * len(batches))
+                natural = [r for r in rows if r["batch"] == self.batch.name]
+                diagnostics = [r for r in rows if r["batch"] != self.batch.name]
+                self.assertEqual({r["scope"] for r in diagnostics}, {"diagnostic"})
+                self.assertEqual(metrics(diagnostics), ([], []))
+                self.assertEqual(metrics(rows), metrics(natural))
+                groups, pairs = metrics(rows)
+                self.assertEqual([(g["attempts"], g["wins"]) for g in groups], [(1, 1), (1, 0)])
+                self.assertEqual([p["batch"] for p in pairs], [self.batch.name])
+                self.assertEqual(sum(r["status"] == "running" for r in rows), len(batches))
+
     def test_attempts_distinct_and_truncated_line_ignored(self):
         start = event("RUN", "start", run_id="A", seed="ABCD", stage=1, combat_policy="v1")
         audit = event("AUDIT", "start", seed="ABCD", seq=1)
