@@ -22,7 +22,7 @@ function room:GetGridCollisionAtPos(p) return self.rocks[self:GetGridIndex(p)] a
 function room:CheckLine(a,b)
     for i=0,100 do
         local p = a+(b-a)*(i/100)
-        if not self:IsPositionInRoom(p,0) or self:GetGridCollisionAtPos(p) ~= 0 then return false end
+        if not self:IsPositionInRoom(p,0) or self:GetGridCollisionAtPos(p) ~= 0 then return false,p end
     end
     return true
 end
@@ -74,3 +74,42 @@ room.rocks[1],room.rocks[room.width]=true,true
 walk,shot,mode=decide()
 assert(not walk and not shot and mode=="search","must not walk through disconnected cells")
 print("OK: aligned, dodge with shot, limited range, obstacle detour, disconnected room")
+
+-- A stationary enemy surrounded on all four sides. The player starts off-axis.
+room.rocks = {}
+target.Position = Vector(180,100)
+local blockedCell = room:GetGridIndex(Vector(140,100))
+for _,v in pairs(directions) do room.rocks[room:GetGridIndex(target.Position+v*40)] = "poop" end
+player.Position = Vector(60,100)
+walk,shot,mode = decide()
+assert(shot == nil and mode ~= "clear_poop", "opt-out must preserve the old firing policy")
+function room:PlainPoopAt(point)
+    local i = self:GetGridIndex(point)
+    if self.rocks[i] == "poop" then return i end
+end
+player.Position = Vector(60,140)
+for _=1,100 do
+    walk,shot,mode = decide()
+    if mode == "clear_poop" then break end
+    assert(walk, "align with a reachable firing lane into an enclosed enemy")
+    player.Position = player.Position + directions[walk]*4
+end
+assert(mode == "clear_poop" and shot == "right" and not walk)
+player.Position = Vector(60,100)
+local search = dofile("benchmark/room_mod/short_search.lua")
+local cell
+walk,shot,mode,_,_,_,_,_,cell = policy.decide(room, player, {target}, {}, nil, search.chooseWithContact)
+assert(cell == blockedCell and shot == "right" and mode == "clear_poop")
+walk,shot,mode = decide({hostile})
+assert(mode == "dodge" and walk and not shot, "a dodge preempts the obstacle shot")
+local openEnemy = {Position=Vector(60,20),Size=12}
+walk,shot,mode = policy.decide(room,player,{target,openEnemy},{})
+assert(shot == "up" and mode == "aligned", "a clear enemy shot takes priority")
+room.rocks[room:GetGridIndex(Vector(100,100))] = "rock"
+walk,shot,mode = decide()
+assert(not shot and mode ~= "clear_poop", "a non-poop first impact hides the poop behind it")
+room.rocks[room:GetGridIndex(Vector(100,100))] = nil
+room.rocks[blockedCell] = nil
+walk,shot,mode = decide()
+assert(mode == "aligned" and shot == "right", "shoot the enemy after the obstacle breaks")
+print("OK: optional visible poop lane, repositioning, projectile and enemy priority, first impact, reopened shot")

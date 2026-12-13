@@ -5,7 +5,7 @@ import shutil
 import tempfile
 
 
-def package(policy: str, output: Path) -> None:
+def package(policy: str, output: Path, *, break_poop: bool = False) -> None:
     if policy not in {"v2", "v3", "driver"}:
         raise ValueError("política inválida")
     if output.exists():
@@ -19,7 +19,8 @@ def package(policy: str, output: Path) -> None:
             shutil.copyfile(source / "run_mod" / name, stage / name)
         shutil.copyfile(source / "room_mod" / "firelane.lua", stage / "run_firelane.lua")
         shutil.copyfile(source / "room_mod" / "short_search.lua", stage / "run_short_search.lua")
-        (stage / "run_settings.lua").write_text(f'return "{policy}"\n', encoding="utf-8")
+        settings = f'{{policy="{policy}", break_poop=true}}' if break_poop else f'"{policy}"'
+        (stage / "run_settings.lua").write_text(f'return {settings}\n', encoding="utf-8")
         stage.rename(output)
 
 
@@ -27,8 +28,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--policy", choices=("v2", "v3", "driver"), required=True)
     parser.add_argument("--output", type=Path, required=True, help="diretório novo para o mod")
+    parser.add_argument("--break-poop", action="store_true", help="atirar em cocô comum que bloqueia o inimigo")
     args = parser.parse_args()
     try:
-        package(args.policy, args.output)
+        package(args.policy, args.output, break_poop=args.break_poop)
     except (ValueError, OSError) as error:
         parser.exit(2, f"Falha no empacotamento: {error}\n")
