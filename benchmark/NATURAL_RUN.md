@@ -117,3 +117,28 @@ Execute `python tests/check_benchmark_lua.py` para verificar as quatro direçõe
 | Flooded Caves I, 563, Dr. Fetus | Limite | Limpa em 151 | 0 → 2 |
 
 As posições iniciais dos dois inimigos de parede coincidiram em cada par. As seeds internas das salas diferiram e outros inimigos puderam variar. A primeira tentativa de correção, restrita a uma célula de parede sólida, atingiu o limite nos três cenários. A V2 ainda precisa de mais repetições e partidas completas para medir o efeito sobre dano e avanço de andar.
+
+### Antecipação de alvos móveis
+
+Para testar a previsão, defina `IsaacAgentPair.lead_revision = "visible-lead-v1"` no driver antes da partida. Para o controle, omita o campo. Os dois braços do piloto usam `visible-wall-aim-v2`, navegação V8 e combate V3.
+
+O agente só complementa uma decisão que deixou o tiro livre. Exige lágrimas comuns prontas e movimento lateral no mesmo sentido nas três últimas observações visíveis. Estima até 15 atualizações de voo, considera o desvio pelo movimento do jogador e rejeita trajetórias fora da sala, obstruídas ou acima do alcance. O evento `lead_aim` registra a direção, o tempo estimado de voo e o erro lateral previsto. O deslocamento escolhido pela esquiva continua valendo.
+
+#### Piloto no Basement I
+
+Execute `python benchmark/lead_report.py` para recalcular os resultados de [16 combates preparados](../examples/lead-aim.csv). Em cada variante, quatro pares alternaram a ordem de execução e tiveram limite de 900 atualizações. A unidade de dano é meio coração. As três últimas colunas são medianas em atualizações desde o início da medição.
+
+| Sala e mira | Limpas | Acertos / lágrimas | Dano | 1º acerto | 2º acerto | Limpeza |
+| --- | --- | --- | --- | --- | --- | --- |
+| 349, controle | 4/4 | 82/166 (49,4%) | 0 | 28,5 | 44,5 | 669,0 |
+| 349, antecipação | 4/4 | 93/191 (48,69%) | 0 | 28,0 | 43,5 | 600,5 |
+| 1007, controle | 4/4 | 32/77 (41,56%) | 0 | 104,5 | 117,0 | 357,5 |
+| 1007, antecipação | 4/4 | 32/61 (52,46%) | 1 | 91,5 | 111,5 | 289,5 |
+| Total, controle | 8/8 | 114/243 (46,91%) | 0 | 32,5 | 74,0 | 487,5 |
+| Total, antecipação | 8/8 | 125/252 (49,6%) | 1 | 34,5 | 67,0 | 492,5 |
+
+O identificador de cada lágrima foi cruzado com a origem dos eventos de dano em inimigos. Cada disparo conta uma vez, mesmo que atinja mais de um alvo. Das 22 ordens antecipadas, 21 coincidiram com uma lágrima na direção prevista na atualização seguinte e 18 dessas lágrimas atingiram algum inimigo. O alvo atingido pode ser diferente do previsto.
+
+No CSV, `lead` indica o braço experimental, `spawn` é a seed interna da sala e `initial` descreve tipo, variante e quantidade de inimigos visíveis no início. `confirmed_hp` conta acertos em que foi possível observar queda de vida no alvo em até duas atualizações. Um golpe letal pode remover o alvo antes dessa leitura.
+
+As seeds internas diferiram nos oito pares, apesar de usarem a mesma seed de partida dentro do par. A amostra não permite atribuir as diferenças apenas à antecipação nem estimar progresso de andar. A opção permanece experimental.
