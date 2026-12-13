@@ -11,12 +11,19 @@ def summarize(lines):
     rooms, cleared, stages = set(), set(), []
     items, resources, initial, resource_gains, resource_losses = {}, {}, {}, {}, {}
     gains, contacts = [], {}
+    route, offers, bosses = [], [], []
+    active_events, d6_pedestals = [], []
+    damage_by_floor = {}
     visits = 0
     for line in lines:
         if "ISAAC_RUN " in line:
             event = json.loads(line.partition("ISAAC_RUN ")[2])
             if event["event"] == "end":
                 controller_end = event
+            elif event["event"] == "damage":
+                floor = event["stage"], event["stage_type"]
+                loss = max(0, event["hp_before"] - event["hp_after"])
+                damage_by_floor[floor] = damage_by_floor.get(floor, 0) + loss
         if "ISAAC_AUDIT " not in line:
             continue
         e = json.loads(line.partition("ISAAC_AUDIT ")[2])
@@ -34,12 +41,21 @@ def summarize(lines):
         if kind == "room":
             rooms.add(location)
             visits += 1
+            route.append({key: e.get(key) for key in ("tick", "stage", "stage_type", "room_id", "room_type", "visit")})
             if location[:2] not in stages:
                 stages.append(location[:2])
         elif kind == "room_status" and e["clear"]:
             cleared.add(location)
         elif kind == "pedestal_contact":
             contacts[e["visit"], e["pedestal_seed"], e["item_id"]] = e
+        elif kind == "pedestal_offer":
+            offers.append(e)
+        elif kind in ("active_state", "active_use"):
+            active_events.append(e)
+        elif kind == "d6_pedestal_ready":
+            d6_pedestals.append(e)
+        elif kind in ("boss_seen", "boss_death"):
+            bosses.append(e)
         elif kind in ("starting_item", "item_change"):
             item = e["item_id"]
             if items.get(item, 0) != e["before"]:
@@ -72,6 +88,10 @@ def summarize(lines):
         raise ValueError("nenhuma run auditada")
     return {"seed": seed, "audit_events": sequence, "stages": stages, "room_visits": visits,
             "distinct_rooms": len(rooms), "distinct_rooms_cleared": len(cleared),
+            "room_route": route, "pedestal_offers": offers, "boss_events": bosses,
+            "active_events": active_events, "d6_pedestal_observations": d6_pedestals,
+            "damage_by_floor": [{"stage": stage, "stage_type": stage_type, "half_hearts_lost": loss}
+                                for (stage, stage_type), loss in sorted(damage_by_floor.items())],
             "pedestal_contacts": len(contacts), "item_gains": gains,
             "final_inventory": {i: n for i, n in items.items() if n},
             "resources_start": initial, "resource_gains": resource_gains,
