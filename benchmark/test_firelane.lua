@@ -22,7 +22,7 @@ function room:GetGridCollisionAtPos(p) return self.rocks[self:GetGridIndex(p)] a
 function room:CheckLine(a,b)
     for i=0,100 do
         local p = a+(b-a)*(i/100)
-        if not self:IsPositionInRoom(p,0) or self:GetGridCollisionAtPos(p) ~= 0 then return false end
+        if not self:IsPositionInRoom(p,0) or self:GetGridCollisionAtPos(p) ~= 0 then return false,p end
     end
     return true
 end
@@ -36,6 +36,22 @@ assert(walk == nil and shot == "right" and mode == "aligned")
 local hostile = {Position=Vector(100,100), Velocity=Vector(-6,0)}
 walk, shot, mode = decide({hostile})
 assert((walk=="up" or walk=="down") and shot=="right" and mode=="dodge")
+local gate = dofile("benchmark/room_mod/threat_gate.lua")
+assert(gate.isThreat(Vector(0,20), Vector(0,-8)))
+assert(not gate.isThreat(Vector(20,23), Vector(-3,0)))
+local grazing = {Position=Vector(80,123), Velocity=Vector(-3,0)}
+walk, shot, mode = decide({grazing})
+assert(walk and shot == "right" and mode == "dodge")
+local rejected, queries
+walk, shot, mode, rejected, queries = policy.decide(room, player, {target}, {grazing}, gate.isThreat)
+assert(not walk and shot == "right" and mode == "aligned" and rejected == 1 and queries == 1)
+walk, shot, mode, rejected, queries = policy.decide(room, player, {target}, {grazing}, function() return true end)
+assert(walk and mode == "dodge" and rejected == 0 and queries == 1)
+walk, shot, mode, rejected, queries = decide({grazing})
+assert(walk and mode == "dodge" and rejected == 0 and queries == 0)
+local imminent = {Position=Vector(68,100), Velocity=Vector(-4,0)}
+walk, shot, mode, rejected, queries = policy.decide(room, player, {target}, {imminent}, function() return false end)
+assert(walk and shot == "right" and mode == "dodge" and rejected == 0 and queries == 0)
 player.TearRange = 130
 walk, shot, mode = decide()
 assert(walk == "right" and not shot and mode=="reposition")
@@ -58,3 +74,122 @@ room.rocks[1],room.rocks[room.width]=true,true
 walk,shot,mode=decide()
 assert(not walk and not shot and mode=="search","must not walk through disconnected cells")
 print("OK: aligned, dodge with shot, limited range, obstacle detour, disconnected room")
+
+-- A stationary enemy surrounded on all four sides. The player starts off-axis.
+room.rocks = {}
+target.Position = Vector(180,100)
+local blockedCell = room:GetGridIndex(Vector(140,100))
+for _,v in pairs(directions) do room.rocks[room:GetGridIndex(target.Position+v*40)] = "poop" end
+player.Position = Vector(60,100)
+walk,shot,mode = decide()
+assert(shot == nil and mode ~= "clear_poop", "opt-out must preserve the old firing policy")
+function room:PlainPoopAt(point)
+    local i = self:GetGridIndex(point)
+    if self.rocks[i] == "poop" then return i end
+end
+player.Position = Vector(60,140)
+for _=1,100 do
+    walk,shot,mode = decide()
+    if mode == "clear_poop" then break end
+    assert(walk, "align with a reachable firing lane into an enclosed enemy")
+    player.Position = player.Position + directions[walk]*4
+end
+assert(mode == "clear_poop" and shot == "right" and not walk)
+player.Position = Vector(60,100)
+local search = dofile("benchmark/room_mod/short_search.lua")
+local cell
+walk,shot,mode,_,_,_,_,_,cell = policy.decide(room, player, {target}, {}, nil, search.chooseWithContact)
+assert(cell == blockedCell and shot == "right" and mode == "clear_poop")
+walk,shot,mode = decide({hostile})
+assert(mode == "dodge" and walk and not shot, "a dodge preempts the obstacle shot")
+local openEnemy = {Position=Vector(60,20),Size=12}
+walk,shot,mode = policy.decide(room,player,{target,openEnemy},{})
+assert(shot == "up" and mode == "aligned", "a clear enemy shot takes priority")
+room.rocks[room:GetGridIndex(Vector(100,100))] = "rock"
+walk,shot,mode = decide()
+assert(not shot and mode ~= "clear_poop", "a non-poop first impact hides the poop behind it")
+room.rocks[room:GetGridIndex(Vector(100,100))] = nil
+room.rocks[blockedCell] = nil
+walk,shot,mode = decide()
+assert(mode == "aligned" and shot == "right", "shoot the enemy after the obstacle breaks")
+print("OK: optional visible poop lane, repositioning, projectile and enemy priority, first impact, reopened shot")
+
+-- Compare equal combat movement/tear rules. Only the obstacle decision changes.
+room.rocks = {}
+player.Position, player.TearRange, player.MaxFireDelay, player.MoveSpeed = Vector(60,100), 300, 10, 1
+target.Position = Vector(140,100)
+local blocker = room:GetGridIndex(Vector(100,100))
+room.rocks[blocker] = "poop"
+local before = table.pack(policy.decide(room,player,{target},{},nil,search.chooseWithContact))
+assert(before[3] == "clear_poop" and before[2] == "right", "v1 still opens the direct lane")
+room.ComparePoop = true
+local function compare(projectiles)
+    return table.pack(policy.decide(room,player,{target},projectiles or {},nil,search.chooseWithContact))
+end
+local intent = compare()
+assert(intent[1] and not intent[2] and intent[10].reason == "short_detour")
+assert(intent[10].direct_ticks <= intent[10].break_ticks)
+-- Follow the replanned path to verify it does not oscillate as Isaac changes grid cells.
+local reached = false
+for _=1,100 do
+    intent = compare()
+    if intent[3] == "aligned" then reached = true; break end
+    assert(intent[1] and not intent[9], "continue the cheaper walk")
+    player.Position = player.Position + directions[intent[1]]*4
+end
+assert(reached, "arrive in a direct firing lane")
+player.Position=Vector(60,100)
+target.Position=Vector(260,100)
+room.rocks[room:GetGridIndex(Vector(100,60))]="rock"
+room.rocks[room:GetGridIndex(Vector(100,140))]="rock"
+intent=compare()
+assert(intent[2]=="right" and intent[10].reason=="costly_detour"
+    and intent[10].direct_ticks>intent[10].break_ticks, "choose three shots over a longer reachable detour")
+target.Position=Vector(180,100)
+room.rocks={}
+for _,v in pairs(directions) do room.rocks[room:GetGridIndex(target.Position+v*40)]="poop" end
+intent=compare()
+assert(intent[2]=="right" and intent[10].reason=="no_lane_in_budget" and not intent[10].direct_ticks)
+intent=compare({hostile})
+assert(intent[3]=="dodge" and intent[1] and not intent[2] and not intent[10], "preempt planning on imminent fire")
+room.width,room.height,room.rocks=27,9,{}
+player.Position,player.TearRange,target.Position=Vector(60,180),130,Vector(980,180)
+room.ComparePoop=false
+local original=compare()
+room.ComparePoop=true
+intent=compare()
+assert(original[1]=="right" and intent[1]==original[1] and not intent[10],
+    "keep the original search frontier when no useful lane lies within the local comparison budget")
+print("OK: selective detour, reachable long detour, enclosure, unchanged v1, dodge priority")
+
+-- The collision strings and relative spawn positions come from the archived near and sealed cases.
+-- V2 and V3 see the same state. The mock ray tests grid cells rather than native sprite hitboxes.
+local function archivedLayout(cells, startY)
+    room.width,room.height,room.rocks=15,9,{}
+    for i=0,#cells-1 do if cells:sub(i+1,i+1)~="0" then room.rocks[i]="rock" end end
+    room.rocks[37]="poop"
+    player.Position,player.Velocity=Vector(260,startY),Vector(0,0)
+    player.TearRange,player.ShotSpeed,player.MaxFireDelay,player.FireDelay=260,1,10,0
+    target.Position,target.Size=Vector(340,100),12
+end
+archivedLayout("444444444444444430000000000334430000030000034400000000000004400003000300004400000303000004430000030000034433000000000034444444444444444",140)
+room.FirstHitPoop=false
+local old=compare()[10]
+room.FirstHitPoop=true
+local priced=compare()[10]
+assert(old.choice=="detour" and priced.cost_target=="first_enemy_hit")
+assert(priced.direct_flight>0 and priced.break_flight>0 and priced.break_wait==33)
+print("Archived near mock: "..priced.choice..", first enemy hit direct="..priced.direct_ticks..
+      " break="..priced.break_ticks.." (walk="..priced.direct_walk..", turns="..priced.direct_turns..
+      ", settle="..priced.direct_settle..", flight="..priced.direct_flight..")")
+archivedLayout("444444444444444430000033300334430000030300034400000333300004400003000300004400000303000004430000030000034433000000000034444444444444444",100)
+priced=compare()[10]
+assert(priced.choice=="break" and not priced.direct_ticks and priced.break_walk==0)
+assert(priced.break_ticks==priced.break_wait+priced.break_flight)
+player.FireDelay=7
+assert(compare()[10].break_ticks==priced.break_ticks+7,"stationary shooter waits for its current cooldown")
+player.FireDelay,player.ShotSpeed=0,0.5
+assert(compare()[10].break_flight>priced.break_flight,"slower tears take longer to reach the enemy")
+player.ShotSpeed=1
+local approaching={Position=player.Position+Vector(30,0),Velocity=Vector(-6,0)}
+assert(compare({approaching})[3]=="dodge","the new cost cannot preempt a projectile dodge")

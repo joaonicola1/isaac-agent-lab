@@ -8,4 +8,96 @@ A versão inicial joga com movimento e tiro convencionais. Ela deixa compras, ac
 
 Cada linha `ISAAC_RUN` contém um evento JSON. `room` registra a entrada e se a sala é nova. `door` identifica a porta escolhida; a entrada seguinte confirma a travessia. `pedestal` identifica a intenção de aproximação. Para confirmar a coleta, consulte as variações de inventário do observador `ISAAC_AUDIT`. O evento periódico `progress` mostra vida, recursos, modo, posição e tempo desde o último progresso. `end` registra o desfecho e a razão.
 
+O observador registra os pedestais visíveis, seus preços e as mudanças de oferta em `pedestal_offer`. Com Curse of the Blind, a oferta omite o ID do item. `boss_seen` registra chefes visíveis e `boss_death` registra o callback de morte da entidade. O comando `python benchmark/run_audit.py caminho/do/log.txt` resume dano por andar a partir dos débitos registrados, rota com revisitas, ofertas, chefes e itens em ordem. Em capturas antigas, a ausência de eventos de oferta ou chefe indica que esse rastreio ainda não estava disponível. A coleta só é confirmada por ganho de inventário.
+
 O teste `benchmark/test_run_nav.lua` roda com Lua 5.3 a partir da raiz do projeto. Ele confere a seleção de tesouro, a volta de um beco, o tratamento de portas bloqueadas e a aproximação de objetos em uma grade com obstáculos.
+
+## Comparar V2 e V3 em partidas completas
+
+O pacote de avaliação usa a navegação e a coleta de `run_mod/` com cópias byte a byte de `room_mod/firelane.lua` e `room_mod/short_search.lua`. Ambos recebem posições, velocidades e obstáculos visíveis. A V2 tenta conservar a linha de tiro durante esquivas seguras. A V3 acrescenta uma intervenção em caso de contato iminente. O mod de auditoria `run_audit_mod/` acompanha ambos e registra o inventário separadamente.
+
+Crie um pacote em diretório novo, a partir da raiz do projeto.
+
+```powershell
+python -B benchmark/package_run.py --policy driver --output work/isaac_agent_natural_run
+```
+
+O modo `driver` alterna a política entre tentativas no mesmo processo. Antes do início de cada partida, o driver define `_G.IsaacAgentPair` com os campos `policy` (`v2` ou `v3`), `seed` (inteiro), `run_id` (texto) e `finish(outcome, reason)`. O controlador começa apenas em partida nova de Isaac, solo, Normal, no primeiro andar, quando a seed numérica informada coincide com a do motor. Ao iniciar, disponibiliza `pair.stop()` para o limite administrativo de 1.800 segundos de relógio. O driver mede esse tempo e, se atingir o limite, chama a função. Ao encerrar, o controlador desarma a entrada e chama `finish`. Para um lançamento por versão, use `--policy v2` ou `--policy v3`; nesses modos, o operador verifica a seed no evento inicial.
+
+Cada `ISAAC_RUN start` identifica a política efetiva, seed, vida inicial, personagem e dificuldade. O identificador da tentativa acompanha os eventos no modo driver. A avaliação usa `room` para reconstruir o caminho. `progress` e `end` incluem vida, contagem de itens, dano acumulado e `contact_overrides`, o número de decisões em que a V3 escolheu um movimento diferente da V2. O dano soma quedas observadas no saldo de corações vermelhos e de alma, em meios corações. A leitura final inclui a variação letal observável; `terminal_hp_positive` sinaliza mortes nas quais o motor ainda exibiu saldo positivo na última leitura. Escudos e variações de recipientes ósseos exigem interpretação separada. `stalled`, `wall_limit`, morte e vitória contra Mom têm códigos de encerramento distintos.
+
+O teste `lua benchmark/test_full_run_policy.lua` simula duas tentativas sequenciais com os módulos canônicos e verifica seleção, contagem e encerramento.
+
+## Reteste de navegação no Basement I
+
+Nos registros originais, Isaac pegou o pedestal na sala de tesouro 111 da segunda seed. A auditoria registrou a sala limpa, mas o controlador passou à exploração sem voltar a selecionar uma porta. Na terceira seed, a sala 97 entrou com o sinal de sala limpa desligado e as amostras mostraram zero inimigos visíveis. A captura original não registrava estado de placas ou portas.
+
+Na revisão `visible-frontier-v2`, o agente lembra portas, células de chão e ligações entre células que já observou ao mover a câmera em uma sala grande. Quando acaba a lista de portas inéditas que conhece, pode voltar de uma folha do grafo para procurar outras saídas nessa sala. Em um tesouro já visitado, também pode retornar pela entrada observada. Um alvo de exploração sem aproximação mensurável por 90 ticks cede lugar a outro.
+
+Em sala ainda não limpa, sem inimigo ou projétil visível, a revisão tenta alcançar uma placa de liberação comum ainda não pressionada. Se não houver uma acessível, pode usar uma porta que vê aberta. Todas as transições usam movimento normal do personagem. O agente continua a explorar quando não encontra nenhuma dessas opções. Os eventos `plate` indicam intenção; a mudança de estado da placa ou da sala permite verificar o resultado.
+
+Os eventos `ISAAC_RUN` trazem `navigation_revision`. A amostra `progress` inclui o estado da sala, portas e placas visíveis, célula atual, ação de caminhada e motivo da decisão de rota. Um evento `door` identifica se a aproximação começou a partir da memória de uma porta fora da tela. Os testes de regressão em `test_run_nav.lua` e `test_full_run_policy.lua` cobrem o retorno de um tesouro a um salão parcialmente explorado, o caminho através de áreas vistas em momentos diferentes e o uso de placas e portas em salas sem alvos visíveis.
+
+Na sala 97, a primeira correção observou a placa comum da célula 67 levantada e as três portas fechadas. A primeira busca de caminho falhou e o controlador marcou a placa como ignorada por toda a visita. A revisão `visible-plate-retry-v3` tenta novamente quando Isaac muda de célula ou após 15 ticks. Se a consulta de caminho do motor falhar, verifica as colisões físicas em uma faixa da largura do personagem antes de caminhar. O jogo continua responsável por pressionar a placa ao contato. Para reproduzir a regra anterior, o driver pode definir `pair.navigation_revision="visible-frontier-v2"`.
+
+O evento `plate_geometry` guarda a primeira rejeição do caminho do motor para cada placa por visita. A célula de índice zero corresponde ao primeiro caractere de `collision_cells` e `ground_edges`; um ponto indica espaço não observado ou fora da sala. Em `ground_edges`, os bits 1, 2, 4 e 8 indicam que o motor aceitou a aresta entre os centros para esquerda, direita, cima e baixo. A lista `features` contém índice, tipo, variante e estado dos objetos de grade observados. O campo `method` do evento `plate` informa o caminho escolhido.
+
+A revisão opcional `visible-plate-breach-v4` é ativada no driver com `pair.navigation_revision="visible-plate-breach-v4"`. O agente considera gastar uma bomba quando observa uma placa comum inacessível, as portas fechadas numa sala de uma tela, nenhum alvo ou projétil visível, pelo menos seis meios corações e uma bomba de inventário compatível. Ele verifica se remover uma rocha comum adjacente liga as duas componentes e exige três ou quatro passos de recuo em linha reta. Só pede uma bomba por sala e andar. Deve observar a bomba ou a queda no inventário, o desaparecimento da bomba e a liberação da célula antes de voltar a caminhar até a placa.
+
+A preferência é por uma colocação sem TNT, rocha explosiva ou rocha de aranhas próxima. Quando só há opção com risco, o planejador estima a cadeia ligando centros a até 120 unidades. Entre as rotas curtas testadas, maximiza a distância do refúgio à fonte mais próxima e usa o número de fontes para desempate. Essa aproximação tem incerteza de tempo, propagação e dano. A decisão fica registrada em `plate_breach_plan`, com campo `risk=chain_risk_accepted`, além de rocha, posição, refúgio, distância e número de fontes. Os eventos seguintes distinguem entrada de bomba, gasto observado, liberação da rocha e mudança de estado da placa.
+
+A regressão `lua benchmark/test_plate_breach.lua` usa a grade observada na sala 97. Na origem 22, o plano seleciona a posição 70 e a rocha 69 para conectar à célula 68. O refúgio 73 fica a três passos. A aproximação inclui nove fontes secundárias, a mais próxima a 89,4 unidades do refúgio. A simulação confirma conectividade se a rocha sair. Dano, mudança de estado da placa e continuidade da partida dependem de observação no jogo.
+
+### Frenagem para posicionar a bomba
+
+A execução V4 na sala 97 chegou à célula 70 e emitiu zero comandos de bomba. Em 1.786 amostras de posicionamento, Isaac chegou a quatro unidades do centro 766 vezes e também esteve lento em 51 amostras. Essas duas condições nunca coincidiram. O motor registrou a oscilação em [position.csv](captures/2026-11-28-placa-bomba-carga/position.csv).
+
+Para testar a correção, o driver pode selecionar `pair.navigation_revision="visible-plate-brake-v5"`. Dentro da célula planejada, o controlador solta o direcional a até 12 unidades do centro e mantém a frenagem enquanto permanece a até 16. Quando a velocidade chega a 0,5, revalida a posição efetiva. A rocha precisa estar a até 44 unidades, o primeiro segmento de recuo precisa estar livre e a previsão da cadeia e da folga do refúgio precisa continuar dentro do plano original. Se a posição falhar, tenta centralizar antes de frear novamente. O evento de comando inclui posição, velocidade e distância até a rocha.
+
+Com a trajetória registrada mantida fixa, a primeira amostra aceita pela V5 foi o frame 285, a 6,829 unidades do centro e velocidade 0,286. Em uma simulação separada com inércia, a V4 oscilou e a V5 freou até emitir o comando exatamente uma vez. A V5 ainda não jogou no motor. Colocação da bomba, dano, ativação da placa e passagem de andar continuam pendentes de confirmação no jogo.
+
+### Decisões com item ativo
+
+A auditoria emite `active_state` quando o item ou a carga do slot muda, e `active_use` quando o motor informa um uso. `d6_pedestal_ready` registra um pedestal visível observado com o D6 carregado. Registra o preço e preserva a ocultação da Maldição da Cegueira. A amostra é por pedestal e visita. Para contar oportunidades por visita, agrupe por andar, sala e visita, pois um uso pode rerrolar vários pedestais.
+
+Uma oportunidade registrada pode terminar em pegar, rerrolar ou voltar depois. Julgue a decisão a partir da build, da carga e das ofertas visíveis no momento. Compare o resultado do reroll só depois de executado. As capturas antigas têm troca de inventário e contato, com carga, ofertas completas e uso indisponíveis.
+
+### Retorno de sala do tesouro
+
+Na seed `BBND 6ML0`, a V4 coletou Multidimensional Baby na sala 82. A saída 2 observada estava aberta, mas o controlador manteve seu bloqueio até o limite de 5.400 ticks sem progresso. A revisão experimental `visible-treasure-exit-retry-v6` conserva a base V4 e permite até duas novas tentativas por visita à sala do tesouro, após 45 ticks, quando a porta usada na entrada está visível e aberta. Se a busca habitual falhar outra vez, verifica o piso visível e considera a posição de entrada observada. O teste de regressão simula a recusa da consulta de caminho seguida de uma rota de piso livre.
+
+Na retomada do lote no motor, a mesma seed e variante de sala geraram Glitter Bombs. O controlador emitiu `door_retry` na porta 2 no tick 1262, e o jogo confirmou a entrada na sala 83 no tick 1329. A tentativa derrotou Baby Plum e desceu ao Basement II. As ofertas variaram entre as tentativas com essa seed.
+
+### Escolha entre dois pedestais gratuitos
+
+Na gravação S3-V3 da sala 82, a auditoria viu Tractor Beam (#397) e Cracked Orb (#675), ambos revelados e gratuitos. O controlador mirou primeiro o Orb no tick 956. Quando mudou para o Beam no tick 971, o motor já registrava contato com o Orb no mesmo frame físico. A variação de inventário confirmou a coleta do Orb. Os relógios do controlador e da auditoria têm origens diferentes.
+
+O driver pode selecionar `pair.pickup_revision="visible-pedestal-choice-v1"` junto de qualquer revisão de navegação. Entre pedestais gratuitos reconhecidos, a nova regra lê a qualidade do jogo em `Isaac.GetItemConfig():GetCollectible(id).Quality`. O valor maior tem prioridade sobre distância. Se as qualidades empatarem e os dois itens forem oferecidos ao Isaac inicial (até um colecionável), Tractor Beam recebe preferência pelo benefício direto ao tiro. A regra de empate tem escopo nessa dupla. A versão instalada fornece o valor numérico durante a execução. Os dados da documentação da API confirmam ambos como passivos e os atributos de tiro de Tractor Beam. [ItemConfigItem](https://wofsauge.github.io/IsaacDocs/rep/ItemConfig_Item.html) · [Definições de itens](https://github.com/wofsauge/IsaacDocs/blob/main/scripts/data/items.xml)
+
+Em empate, o agente mantém um alvo alcançável. A busca de caminho trata as células dos outros pedestais como ocupadas e tenta contorná-las ao caminhar. Se esse caminho falhar, pode selecionar outra oferta acessível. A regra não controla a física de colisão, a inércia ou a exclusividade que o motor aplica ao contato. O evento `pedestal` registra a célula, o item e a qualidade quando conhecidos e o motivo da seleção. O log também registra `pickup_revision`.
+
+Ativos e ofertas de identidade desconhecida preservam a preferência por distância. Sob Curse of the Blind, os IDs dos pedestais ficam ocultos para a política e para seu evento de escolha. Se a extensão disponibilizar `IsBlind()`, o agente também respeita esse indicador por pedestal. Na API base, trata os pedestais das salas de tesouro de andar alternativo como desconhecidos. Disfarces adicionais introduzidos por mods podem exigir detecção própria.
+
+Execute `lua benchmark/test_full_run_policy.lua` para reproduzir a regressão. A captura antiga demonstra a coleta do Orb. A preferência corrigida e o desvio da célula foram testados no controlador com geometria simulada.
+
+### Integridade dos registros por tentativa
+
+Passe uma única tentativa a `benchmark/run_audit.py`. O auditor aceita uma captura parcial desde o início e mantém os finais ausentes como `null`. Um controlador presente deve começar com `ISAAC_RUN start`. Os dois inícios devem preceder o primeiro término se os dois canais estiverem presentes. A ordem dos callbacks pode variar. Um controlador travado seguido de uma saída manual, por exemplo, conserva os dois desfechos.
+
+No modo de lote, o observador copia o `run_id` disponível no início da partida quando a seed do driver coincide com a do jogo. O leitor exige que o identificador permaneça estável em cada fluxo e confere as seeds e os identificadores disponíveis. Reserve IDs distintos por tentativa dentro de cada lote. Capturas antigas sem ID no observador continuam legíveis. Em arquivos legados, o leitor não consegue distinguir todas as misturas possíveis de duas partidas na mesma seed. Preserve as fronteiras originais de captura e não use fragmentos concatenados como uma única tentativa.
+
+Para exercitar os casos de sequência, rode `python -m unittest discover -s benchmark -p test_attempt_boundary.py`. A verificação do identificador no mod está em `benchmark/test_run_audit.lua`.
+
+
+### Porta aberta em sala normal
+
+O driver pode selecionar `visible-frontier-retry-v7` em `IsaacAgentPair.navigation_revision`. A revisão preserva o retorno da V6 no tesouro. Em sala normal limpa, se a busca no grafo esgotar as rotas, ela reconsidera portas inéditas marcadas como bloqueadas. A porta precisa estar visível, aberta e destrancada. O agente espera 45 ticks depois do último bloqueio e tenta novamente até duas vezes por porta a cada visita. Se a consulta de caminho falhar, verifica a largura do trajeto no piso visível. O evento `door_retry` registra `open_unvisited_exit`, o número da porta e o da tentativa.
+
+Execute `python tests/check_benchmark_lua.py` para comparar os comandos da V6 e da V7 com a mesma recusa simulada de caminho e 36 posições iniciais. Sem outras rotas, a V7 deu o comando de saída para o chefe em 36 casos e a V6 em zero. Com outra rota atrás da entrada, ambas voltaram por ela em quatro casos. A V7 deu o comando para o chefe em 32 casos, abaixo da meta de 33 nesse segundo cenário. O teste move o personagem quatro unidades por passo. A travessia, o dano e o avanço no motor ainda precisam de validação.
+
+
+### Volta depois de explorar outro caminho
+
+Com `visible-frontier-revisit-v8`, o agente pode lembrar que deixou uma saída aberta e inédita marcada como bloqueada. A lembrança só fica registrada quando o jogo confirma a saída por outra porta. Primeiro ele termina as rotas normais e a exploração das salas grandes. Quando essas opções acabam, pode voltar pelos caminhos conhecidos uma vez por sala a cada andar. O motivo de navegação é `return_to_blocked_frontier`. Ao chegar, ele descarta o lembrete e a lógica da V7 volta a verificar a porta com as observações atuais.
+
+O teste em `benchmark/test_full_run_policy.lua` simula o que acontece depois da volta pela entrada. Nos quatro casos anteriores, todas as revisões encontraram a sala alternativa. Só a V8 voltou para chegar ao chefe. Em 24 variações adicionais, a V8 entrou na sala do chefe 24 vezes e a V7 nenhuma. O custo total passou de 24 para 96 revisitas. A maior sequência da V8 foi de quatro revisitas antes de uma descoberta. As duas revisões são opcionais. Esses resultados medem navegação com movimento simplificado, sem combate nem vitória no jogo.

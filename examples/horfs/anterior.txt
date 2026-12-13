@@ -1,0 +1,25 @@
+ISAAC_BENCH {"event":"start","attempt":1,"wall_ms":0,"room":"16YT Q0HZ:1:0:d.73","enemies":4,"obstacles":12}
+ISAAC_BENCH {"event":"end","attempt":1,"wall_ms":30090,"outcome":"timeout","ticks":900}
+ISAAC_BENCH {"event":"start","attempt":2,"wall_ms":30607,"room":"16YT Q0HZ:1:0:d.73","enemies":4,"obstacles":12}
+ISAAC_BENCH {"event":"end","attempt":2,"wall_ms":60608,"outcome":"timeout","ticks":900}
+ISAAC_BENCH {"event":"start","attempt":3,"wall_ms":61124,"room":"16YT Q0HZ:1:0:d.73","enemies":4,"obstacles":12}
+ISAAC_BENCH {"event":"end","attempt":3,"wall_ms":91124,"outcome":"timeout","ticks":900}
+ISAAC_BENCH {"event":"start","attempt":4,"wall_ms":91645,"room":"16YT Q0HZ:1:0:d.73","enemies":4,"obstacles":12}
+ISAAC_BENCH {"event":"end","attempt":4,"wall_ms":121645,"outcome":"timeout","ticks":900}
+ISAAC_BENCH {"event":"start","attempt":5,"wall_ms":122160,"room":"16YT Q0HZ:1:0:d.73","enemies":4,"obstacles":12}
+ISAAC_BENCH {"event":"end","attempt":5,"wall_ms":152186,"outcome":"timeout","ticks":900}
+ISAAC_BENCH {"event":"start","attempt":6,"wall_ms":152703,"room":"16YT Q0HZ:1:0:d.73","enemies":4,"obstacles":12}
+ISAAC_BENCH {"event":"end","attempt":6,"wall_ms":182704,"outcome":"timeout","ticks":900}
+ISAAC_BENCH {"event":"start","attempt":7,"wall_ms":183218,"room":"16YT Q0HZ:1:0:d.73","enemies":4,"obstacles":12}
+ISAAC_BENCH {"event":"end","attempt":7,"wall_ms":213219,"outcome":"timeout","ticks":900}
+ISAAC_BENCH {"event":"start","attempt":8,"wall_ms":213733,"room":"16YT Q0HZ:1:0:d.73","enemies":4,"obstacles":12}
+ISAAC_BENCH {"event":"end","attempt":8,"wall_ms":243742,"outcome":"timeout","ticks":900}
+ISAAC_BENCH {"event":"start","attempt":9,"wall_ms":244259,"room":"16YT Q0HZ:1:0:d.73","enemies":4,"obstacles":12}
+ISAAC_BENCH {"event":"end","attempt":9,"wall_ms":274259,"outcome":"timeout","ticks":900}
+ISAAC_BENCH {"event":"start","attempt":10,"wall_ms":274773,"room":"16YT Q0HZ:1:0:d.73","enemies":4,"obstacles":12}
+ISAAC_BENCH {"event":"end","attempt":10,"wall_ms":304776,"outcome":"timeout","ticks":900}
+ISAAC_BENCH {"event":"start","attempt":11,"wall_ms":305290,"room":"16YT Q0HZ:1:0:d.73","enemies":4,"obstacles":12}
+ISAAC_BENCH {"event":"end","attempt":11,"wall_ms":335293,"outcome":"timeout","ticks":900}
+ISAAC_BENCH {"event":"start","attempt":12,"wall_ms":335808,"room":"16YT Q0HZ:1:0:d.73","enemies":4,"obstacles":12}
+ISAAC_BENCH {"event":"end","attempt":12,"wall_ms":365809,"outcome":"timeout","ticks":900}
+ISAAC_BENCH {"event":"start","attempt":13,"wall_ms":366318,"room":"16YT Q0HZ:1:0:d.73","enemies":4,"obstacles":12}

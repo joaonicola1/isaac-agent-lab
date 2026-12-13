@@ -1,0 +1,660 @@
+{
+  "version": 1,
+  "source_sha256": {
+    "d6.py": "3cedc097f402341ccc05ad2bc3cfdca375874cbc4af4dd3a1ae5aa2192f2cbf0",
+    "benchmark.py": "e015086f1c0779e5eba5331f48ba356c24eed5c949078d4633f9f4f52924b1f6"
+  },
+  "development": {
+    "seed_first": 0,
+    "seed_last": 31,
+    "total": {
+      "pegar": {
+        "episodes": 128,
+        "wins": 69,
+        "expected_rate": 0.49681517088213933,
+        "actions": {
+          "pegar": 256,
+          "trocou_D6_em_a": 43
+        },
+        "first": {
+          "pegar": 128
+        }
+      },
+      "d6_imediato": {
+        "episodes": 128,
+        "wins": 74,
+        "expected_rate": 0.5346705855355457,
+        "actions": {
+          "pegar": 256,
+          "rerrolar": 42,
+          "trocou_D6_em_a": 39
+        },
+        "first": {
+          "pegar": 110,
+          "rerrolar": 18
+        }
+      },
+      "d6_planejar": {
+        "episodes": 128,
+        "wins": 75,
+        "expected_rate": 0.5569589148270679,
+        "actions": {
+          "dano_na_volta": 1,
+          "guardar": 59,
+          "pegar": 254,
+          "rerrolar": 67,
+          "rerrolou_na_volta": 24,
+          "sair": 2,
+          "trocou_D6_em_a": 12,
+          "voltar": 57
+        },
+        "first": {
+          "guardar": 59,
+          "pegar": 64,
+          "rerrolar": 5
+        }
+      }
+    },
+    "families": {
+      "sinergia": {
+        "pegar": {
+          "episodes": 32,
+          "wins": 20,
+          "expected_rate": 0.6103671906760704,
+          "actions": {
+            "pegar": 64
+          },
+          "first": {
+            "pegar": 32
+          }
+        },
+        "d6_imediato": {
+          "episodes": 32,
+          "wins": 22,
+          "expected_rate": 0.7024930630813696,
+          "actions": {
+            "pegar": 64,
+            "rerrolar": 23
+          },
+          "first": {
+            "pegar": 18,
+            "rerrolar": 14
+          }
+        },
+        "d6_planejar": {
+          "episodes": 32,
+          "wins": 22,
+          "expected_rate": 0.7024930630813696,
+          "actions": {
+            "guardar": 9,
+            "pegar": 64,
+            "rerrolar": 23,
+            "rerrolou_na_volta": 9,
+            "voltar": 9
+          },
+          "first": {
+            "guardar": 9,
+            "pegar": 18,
+            "rerrolar": 5
+          }
+        }
+      },
+      "recarga": {
+        "pegar": {
+          "episodes": 32,
+          "wins": 17,
+          "expected_rate": 0.48801641698047465,
+          "actions": {
+            "pegar": 64
+          },
+          "first": {
+            "pegar": 32
+          }
+        },
+        "d6_imediato": {
+          "episodes": 32,
+          "wins": 19,
+          "expected_rate": 0.5257036416940806,
+          "actions": {
+            "pegar": 64,
+            "rerrolar": 12
+          },
+          "first": {
+            "pegar": 32
+          }
+        },
+        "d6_planejar": {
+          "episodes": 32,
+          "wins": 19,
+          "expected_rate": 0.5665667836839149,
+          "actions": {
+            "guardar": 15,
+            "pegar": 62,
+            "rerrolar": 18,
+            "rerrolou_na_volta": 10,
+            "sair": 2,
+            "voltar": 13
+          },
+          "first": {
+            "guardar": 15,
+            "pegar": 17
+          }
+        }
+      },
+      "troca_ativa": {
+        "pegar": {
+          "episodes": 32,
+          "wins": 19,
+          "expected_rate": 0.5042895822562048,
+          "actions": {
+            "pegar": 64,
+            "trocou_D6_em_a": 32
+          },
+          "first": {
+            "pegar": 32
+          }
+        },
+        "d6_imediato": {
+          "episodes": 32,
+          "wins": 20,
+          "expected_rate": 0.5218070937972029,
+          "actions": {
+            "pegar": 64,
+            "rerrolar": 4,
+            "trocou_D6_em_a": 28
+          },
+          "first": {
+            "pegar": 28,
+            "rerrolar": 4
+          }
+        },
+        "d6_planejar": {
+          "episodes": 32,
+          "wins": 21,
+          "expected_rate": 0.5499747929197926,
+          "actions": {
+            "guardar": 29,
+            "pegar": 64,
+            "rerrolar": 17,
+            "rerrolou_na_volta": 1,
+            "trocou_D6_em_a": 3,
+            "voltar": 29
+          },
+          "first": {
+            "guardar": 29,
+            "pegar": 3
+          }
+        }
+      },
+      "retorno_arriscado": {
+        "pegar": {
+          "episodes": 32,
+          "wins": 13,
+          "expected_rate": 0.3845874936158075,
+          "actions": {
+            "pegar": 64,
+            "trocou_D6_em_a": 11
+          },
+          "first": {
+            "pegar": 32
+          }
+        },
+        "d6_imediato": {
+          "episodes": 32,
+          "wins": 13,
+          "expected_rate": 0.3886785435695299,
+          "actions": {
+            "pegar": 64,
+            "rerrolar": 3,
+            "trocou_D6_em_a": 11
+          },
+          "first": {
+            "pegar": 32
+          }
+        },
+        "d6_planejar": {
+          "episodes": 32,
+          "wins": 13,
+          "expected_rate": 0.4088010196231948,
+          "actions": {
+            "dano_na_volta": 1,
+            "guardar": 6,
+            "pegar": 64,
+            "rerrolar": 9,
+            "rerrolou_na_volta": 4,
+            "trocou_D6_em_a": 9,
+            "voltar": 6
+          },
+          "first": {
+            "guardar": 6,
+            "pegar": 26
+          }
+        }
+      }
+    },
+    "discordant_pairs": {
+      "d6_imediato": {
+        "only_baseline": 0,
+        "only_candidate": 5
+      },
+      "d6_planejar": {
+        "only_baseline": 0,
+        "only_candidate": 6
+      }
+    }
+  },
+  "validation": {
+    "seed_first": 7000,
+    "seed_last": 7095,
+    "total": {
+      "pegar": {
+        "episodes": 384,
+        "wins": 168,
+        "expected_rate": 0.46975459118679436,
+        "actions": {
+          "pegar": 768,
+          "trocou_D6_em_a": 134
+        },
+        "first": {
+          "pegar": 384
+        }
+      },
+      "d6_imediato": {
+        "episodes": 384,
+        "wins": 183,
+        "expected_rate": 0.5009964509900774,
+        "actions": {
+          "pegar": 768,
+          "rerrolar": 134,
+          "trocou_D6_em_a": 129
+        },
+        "first": {
+          "pegar": 322,
+          "rerrolar": 62
+        }
+      },
+      "d6_planejar": {
+        "episodes": 384,
+        "wins": 197,
+        "expected_rate": 0.5310725490857465,
+        "actions": {
+          "dano_na_volta": 5,
+          "guardar": 202,
+          "pegar": 744,
+          "rerrolar": 208,
+          "rerrolou_na_volta": 79,
+          "sair": 24,
+          "trocou_D6_em_a": 44,
+          "voltar": 178
+        },
+        "first": {
+          "guardar": 202,
+          "pegar": 174,
+          "rerrolar": 8
+        }
+      }
+    },
+    "families": {
+      "sinergia": {
+        "pegar": {
+          "episodes": 96,
+          "wins": 43,
+          "expected_rate": 0.49870763508472055,
+          "actions": {
+            "pegar": 192
+          },
+          "first": {
+            "pegar": 96
+          }
+        },
+        "d6_imediato": {
+          "episodes": 96,
+          "wins": 53,
+          "expected_rate": 0.5765630725489387,
+          "actions": {
+            "pegar": 192,
+            "rerrolar": 71
+          },
+          "first": {
+            "pegar": 40,
+            "rerrolar": 56
+          }
+        },
+        "d6_planejar": {
+          "episodes": 96,
+          "wins": 54,
+          "expected_rate": 0.5882168263884865,
+          "actions": {
+            "guardar": 48,
+            "pegar": 192,
+            "rerrolar": 68,
+            "rerrolou_na_volta": 37,
+            "voltar": 48
+          },
+          "first": {
+            "guardar": 48,
+            "pegar": 40,
+            "rerrolar": 8
+          }
+        }
+      },
+      "recarga": {
+        "pegar": {
+          "episodes": 96,
+          "wins": 49,
+          "expected_rate": 0.5376868296781212,
+          "actions": {
+            "pegar": 192
+          },
+          "first": {
+            "pegar": 96
+          }
+        },
+        "d6_imediato": {
+          "episodes": 96,
+          "wins": 51,
+          "expected_rate": 0.5625651333376933,
+          "actions": {
+            "pegar": 192,
+            "rerrolar": 30
+          },
+          "first": {
+            "pegar": 96
+          }
+        },
+        "d6_planejar": {
+          "episodes": 96,
+          "wins": 57,
+          "expected_rate": 0.5899642288756304,
+          "actions": {
+            "guardar": 44,
+            "pegar": 188,
+            "rerrolar": 48,
+            "rerrolou_na_volta": 30,
+            "sair": 4,
+            "voltar": 40
+          },
+          "first": {
+            "guardar": 44,
+            "pegar": 52
+          }
+        }
+      },
+      "troca_ativa": {
+        "pegar": {
+          "episodes": 96,
+          "wins": 41,
+          "expected_rate": 0.4768535541993541,
+          "actions": {
+            "pegar": 192,
+            "trocou_D6_em_a": 96
+          },
+          "first": {
+            "pegar": 96
+          }
+        },
+        "d6_imediato": {
+          "episodes": 96,
+          "wins": 41,
+          "expected_rate": 0.4745691044207234,
+          "actions": {
+            "pegar": 192,
+            "rerrolar": 6,
+            "trocou_D6_em_a": 91
+          },
+          "first": {
+            "pegar": 90,
+            "rerrolar": 6
+          }
+        },
+        "d6_planejar": {
+          "episodes": 96,
+          "wins": 49,
+          "expected_rate": 0.5604089355632359,
+          "actions": {
+            "guardar": 83,
+            "pegar": 185,
+            "rerrolar": 54,
+            "rerrolou_na_volta": 4,
+            "sair": 7,
+            "trocou_D6_em_a": 13,
+            "voltar": 76
+          },
+          "first": {
+            "guardar": 83,
+            "pegar": 13
+          }
+        }
+      },
+      "retorno_arriscado": {
+        "pegar": {
+          "episodes": 96,
+          "wins": 35,
+          "expected_rate": 0.3657703457849815,
+          "actions": {
+            "pegar": 192,
+            "trocou_D6_em_a": 38
+          },
+          "first": {
+            "pegar": 96
+          }
+        },
+        "d6_imediato": {
+          "episodes": 96,
+          "wins": 38,
+          "expected_rate": 0.39028849365295404,
+          "actions": {
+            "pegar": 192,
+            "rerrolar": 27,
+            "trocou_D6_em_a": 38
+          },
+          "first": {
+            "pegar": 96
+          }
+        },
+        "d6_planejar": {
+          "episodes": 96,
+          "wins": 37,
+          "expected_rate": 0.3857002055156337,
+          "actions": {
+            "dano_na_volta": 5,
+            "guardar": 27,
+            "pegar": 179,
+            "rerrolar": 38,
+            "rerrolou_na_volta": 8,
+            "sair": 13,
+            "trocou_D6_em_a": 31,
+            "voltar": 14
+          },
+          "first": {
+            "guardar": 27,
+            "pegar": 69
+          }
+        }
+      }
+    },
+    "discordant_pairs": {
+      "d6_imediato": {
+        "only_baseline": 2,
+        "only_candidate": 17
+      },
+      "d6_planejar": {
+        "only_baseline": 3,
+        "only_candidate": 32
+      }
+    }
+  },
+  "selected": "d6_planejar",
+  "test": {
+    "seed_first": 80000,
+    "seed_last": 80383,
+    "total": {
+      "pegar": {
+        "episodes": 1536,
+        "wins": 753,
+        "expected_rate": 0.4743656934245641,
+        "actions": {
+          "pegar": 3072,
+          "trocou_D6_em_a": 508
+        },
+        "first": {
+          "pegar": 1536
+        }
+      },
+      "d6_planejar": {
+        "episodes": 1536,
+        "wins": 848,
+        "expected_rate": 0.5379373943527429,
+        "actions": {
+          "dano_na_volta": 29,
+          "guardar": 759,
+          "pegar": 2992,
+          "rerrolar": 776,
+          "rerrolou_na_volta": 266,
+          "sair": 78,
+          "trocou_D6_em_a": 132,
+          "voltar": 681
+        },
+        "first": {
+          "guardar": 759,
+          "pegar": 738,
+          "rerrolar": 39
+        }
+      }
+    },
+    "families": {
+      "sinergia": {
+        "pegar": {
+          "episodes": 384,
+          "wins": 211,
+          "expected_rate": 0.5211521104529534,
+          "actions": {
+            "pegar": 768
+          },
+          "first": {
+            "pegar": 384
+          }
+        },
+        "d6_planejar": {
+          "episodes": 384,
+          "wins": 249,
+          "expected_rate": 0.6237541547871526,
+          "actions": {
+            "guardar": 159,
+            "pegar": 767,
+            "rerrolar": 270,
+            "rerrolou_na_volta": 124,
+            "sair": 1,
+            "voltar": 158
+          },
+          "first": {
+            "guardar": 159,
+            "pegar": 186,
+            "rerrolar": 39
+          }
+        }
+      },
+      "recarga": {
+        "pegar": {
+          "episodes": 384,
+          "wins": 198,
+          "expected_rate": 0.5236070225922694,
+          "actions": {
+            "pegar": 768
+          },
+          "first": {
+            "pegar": 384
+          }
+        },
+        "d6_planejar": {
+          "episodes": 384,
+          "wins": 230,
+          "expected_rate": 0.5915231179442395,
+          "actions": {
+            "guardar": 134,
+            "pegar": 756,
+            "rerrolar": 168,
+            "rerrolou_na_volta": 92,
+            "sair": 12,
+            "voltar": 122
+          },
+          "first": {
+            "guardar": 134,
+            "pegar": 250
+          }
+        }
+      },
+      "troca_ativa": {
+        "pegar": {
+          "episodes": 384,
+          "wins": 204,
+          "expected_rate": 0.5045537424212246,
+          "actions": {
+            "pegar": 768,
+            "trocou_D6_em_a": 384
+          },
+          "first": {
+            "pegar": 384
+          }
+        },
+        "d6_planejar": {
+          "episodes": 384,
+          "wins": 219,
+          "expected_rate": 0.559973542181892,
+          "actions": {
+            "guardar": 343,
+            "pegar": 757,
+            "rerrolar": 186,
+            "rerrolou_na_volta": 13,
+            "sair": 11,
+            "trocou_D6_em_a": 41,
+            "voltar": 332
+          },
+          "first": {
+            "guardar": 343,
+            "pegar": 41
+          }
+        }
+      },
+      "retorno_arriscado": {
+        "pegar": {
+          "episodes": 384,
+          "wins": 140,
+          "expected_rate": 0.3481498982318087,
+          "actions": {
+            "pegar": 768,
+            "trocou_D6_em_a": 124
+          },
+          "first": {
+            "pegar": 384
+          }
+        },
+        "d6_planejar": {
+          "episodes": 384,
+          "wins": 150,
+          "expected_rate": 0.37649876249768793,
+          "actions": {
+            "dano_na_volta": 29,
+            "guardar": 123,
+            "pegar": 712,
+            "rerrolar": 152,
+            "rerrolou_na_volta": 37,
+            "sair": 54,
+            "trocou_D6_em_a": 91,
+            "voltar": 69
+          },
+          "first": {
+            "guardar": 123,
+            "pegar": 261
+          }
+        }
+      }
+    },
+    "discordant_pairs": {
+      "d6_planejar": {
+        "only_baseline": 9,
+        "only_candidate": 104
+      }
+    }
+  }
+}

@@ -1,0 +1,205 @@
+{
+  "version": 1,
+  "split": "holdout",
+  "seed_first": 40000,
+  "seed_last": 40511,
+  "horizon": 3,
+  "model_sha256": "e015086f1c0779e5eba5331f48ba356c24eed5c949078d4633f9f4f52924b1f6",
+  "total": {
+    "greedy": {
+      "n": 2048,
+      "wins": 1183,
+      "wins_expected": 1179.269,
+      "boss_reached": 2048,
+      "mean_cost": {
+        "hp": 0,
+        "coins": 1.7524,
+        "bombs": 0,
+        "keys": 0.1265
+      },
+      "first_actions": {
+        "comprar_amplificador": 5,
+        "comprar_curativo": 455,
+        "descansar_e_seguir": 512,
+        "guardar": 52,
+        "manter_escudo": 512,
+        "seguir": 512
+      }
+    },
+    "planner": {
+      "n": 2048,
+      "wins": 1231,
+      "wins_expected": 1241.465,
+      "boss_reached": 2042,
+      "mean_cost": {
+        "hp": 0.0264,
+        "coins": 2.1919,
+        "bombs": 0.064,
+        "keys": 0.1768
+      },
+      "first_actions": {
+        "abrir_cache_com_bomba": 131,
+        "comprar_amplificador": 1,
+        "comprar_curativo": 321,
+        "descansar_e_seguir": 411,
+        "explorar_desvio": 101,
+        "guardar": 190,
+        "manter_escudo": 231,
+        "seguir": 381,
+        "trocar_por_conversor": 281
+      }
+    },
+    "planner_only_wins": 62,
+    "greedy_only_wins": 14,
+    "different_first_actions": 651
+  },
+  "scenarios": {
+    "tesouro": {
+      "greedy": {
+        "n": 512,
+        "wins": 257,
+        "wins_expected": 241.315,
+        "boss_reached": 512,
+        "mean_cost": {
+          "hp": 0,
+          "coins": 0,
+          "bombs": 0,
+          "keys": 0.5059
+        },
+        "first_actions": {
+          "seguir": 512
+        }
+      },
+      "planner": {
+        "n": 512,
+        "wins": 271,
+        "wins_expected": 261.742,
+        "boss_reached": 512,
+        "mean_cost": {
+          "hp": 0,
+          "coins": 0,
+          "bombs": 0.2559,
+          "keys": 0.707
+        },
+        "first_actions": {
+          "abrir_cache_com_bomba": 131,
+          "seguir": 381
+        }
+      },
+      "planner_only_wins": 16,
+      "greedy_only_wins": 2,
+      "different_first_actions": 131
+    },
+    "lojas": {
+      "greedy": {
+        "n": 512,
+        "wins": 292,
+        "wins_expected": 295.636,
+        "boss_reached": 512,
+        "mean_cost": {
+          "hp": 0,
+          "coins": 3.6309,
+          "bombs": 0,
+          "keys": 0
+        },
+        "first_actions": {
+          "comprar_amplificador": 5,
+          "comprar_curativo": 455,
+          "guardar": 52
+        }
+      },
+      "planner": {
+        "n": 512,
+        "wins": 297,
+        "wins_expected": 303.017,
+        "boss_reached": 512,
+        "mean_cost": {
+          "hp": 0,
+          "coins": 4.0449,
+          "bombs": 0,
+          "keys": 0
+        },
+        "first_actions": {
+          "comprar_amplificador": 1,
+          "comprar_curativo": 321,
+          "guardar": 190
+        }
+      },
+      "planner_only_wins": 7,
+      "greedy_only_wins": 2,
+      "different_first_actions": 138
+    },
+    "desvio": {
+      "greedy": {
+        "n": 512,
+        "wins": 260,
+        "wins_expected": 260.452,
+        "boss_reached": 512,
+        "mean_cost": {
+          "hp": 0,
+          "coins": 0,
+          "bombs": 0,
+          "keys": 0
+        },
+        "first_actions": {
+          "descansar_e_seguir": 512
+        }
+      },
+      "planner": {
+        "n": 512,
+        "wins": 259,
+        "wins_expected": 262.065,
+        "boss_reached": 506,
+        "mean_cost": {
+          "hp": 0.1055,
+          "coins": 0,
+          "bombs": 0,
+          "keys": 0
+        },
+        "first_actions": {
+          "descansar_e_seguir": 411,
+          "explorar_desvio": 101
+        }
+      },
+      "planner_only_wins": 8,
+      "greedy_only_wins": 9,
+      "different_first_actions": 101
+    },
+    "sinergia": {
+      "greedy": {
+        "n": 512,
+        "wins": 374,
+        "wins_expected": 381.865,
+        "boss_reached": 512,
+        "mean_cost": {
+          "hp": 0,
+          "coins": 3.3789,
+          "bombs": 0,
+          "keys": 0
+        },
+        "first_actions": {
+          "manter_escudo": 512
+        }
+      },
+      "planner": {
+        "n": 512,
+        "wins": 404,
+        "wins_expected": 414.64,
+        "boss_reached": 512,
+        "mean_cost": {
+          "hp": 0,
+          "coins": 4.7227,
+          "bombs": 0,
+          "keys": 0
+        },
+        "first_actions": {
+          "manter_escudo": 231,
+          "trocar_por_conversor": 281
+        }
+      },
+      "planner_only_wins": 31,
+      "greedy_only_wins": 1,
+      "different_first_actions": 281
+    }
+  }
+}
