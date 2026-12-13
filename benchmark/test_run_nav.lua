@@ -15,6 +15,17 @@ local returnSlot,reason=nav.frontier(graph,21)
 assert(returnSlot==0 and reason=="survey_large_room","leave the looted dead end to survey a visited scrolling room")
 assert(nav.frontier(graph,20)==nil,"scout locally on return instead of re-entering the looted room")
 
+-- A deferred revisit is only a fallback. A blocked link cannot route to it.
+graph[20].deferUntil=48
+assert(select(3,nav.frontier(graph,21))==nil,"finish survey before deferred visits")
+graph[20].needsSurvey=false
+assert(select(3,nav.frontier(graph,21))==0,"first known edge may be slot zero")
+graph[21].doors[2]=2
+assert(select(3,nav.frontier(graph,21))==nil,"discover normal exits first")
+graph[21].doors[2]=nil
+graph[21].blocked[0]=true
+assert(select(3,nav.frontier(graph,21))==nil,"ignore unreachable return targets")
+
 function Vector(x,y) return {X=x,Y=y} end
 GridCollisionClass={COLLISION_NONE=0}
 local room={walls={[1]=true}}

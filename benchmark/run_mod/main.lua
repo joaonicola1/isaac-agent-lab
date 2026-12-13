@@ -8,6 +8,10 @@ local breachId="visible-plate-breach-v4"
 local brakeId="visible-plate-brake-v5"
 local exitRetryId="visible-treasure-exit-retry-v6"
 local frontierRetryId="visible-frontier-retry-v7"
+local revisitId="visible-frontier-revisit-v8"
+local function hasFrontierRetry(revision)
+    return revision==frontierRetryId or revision==revisitId
+end
 local function breachReady(revision)
     return type(breach)=="table" and breach.id==breachId and type(breach.tick)=="function" and type(breach.plan)=="function"
         and (revision~=brakeId or breach.brakeId==brakeId)
@@ -101,7 +105,12 @@ local function enter()
     state.graph[id]=info
     if fresh then state.progress=state.tick end
     if pending and pending.from~=id then
-        state.graph[pending.from].links[pending.slot]=id
+        local previous=state.graph[pending.from]
+        previous.links[pending.slot]=id
+        -- Only a confirmed departure can create a return target.
+        if pending.deferUntil then
+            previous.deferUntil,previous.returnUsed=pending.deferUntil,true
+        end
         local back,distance=nil,100
         for slot=0,7 do
             local door=room:GetDoor(slot)
@@ -119,7 +128,8 @@ local function enter()
     state.skipped,state.covered,state.pedestals={},info.covered,{}
     state.navReason,state.exploreGoal,state.surveyCell=nil,nil,nil
     state.plateAttempts={}
-    state.exitRetries,state.exitRetryAt,state.frontierRetries=0,0,{}
+    state.exitRetries,state.exitRetryAt,state.frontierRetries=0,info.deferUntil or 0,{}
+    info.deferUntil=nil
     if info.breach then info.breach.task=nil end
     bomb=false
     walk,shot=nil,nil
@@ -143,7 +153,7 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED,function(_,continued)
     end
     if search and (game:GetLevel():GetStage()~=LevelStage.STAGE1_1 or (selected~="v2" and selected~="v3")) then return end
     local revision=pair and pair.navigation_revision
-    local wantsBreach=revision==breachId or revision==brakeId or revision==exitRetryId or revision==frontierRetryId
+    local wantsBreach=revision==breachId or revision==brakeId or revision==exitRetryId or hasFrontierRetry(revision)
     if wantsBreach and not breachReady(revision) then
         Isaac.DebugString("ISAAC_RUN_MODULE "..json.encode({module="run_breach",ready=false,reason="arm_rejected",run_id=pair.run_id}))
         return
@@ -258,7 +268,6 @@ local function openFrontier(room,info,slot)
 end
 
 local function retryFrontier(room,info)
-    if state.tick<state.exitRetryAt then return nil end
     local best
     for slot=0,7 do
         if info.blocked[slot] and (state.frontierRetries[slot] or 0)<2 and openFrontier(room,info,slot)
@@ -269,10 +278,10 @@ end
 
 local function traverse(room,observed,p,openOnly)
     local info=state.graph[state.id]
-    local slot,reason=nav.frontier(state.graph,state.id)
-    local retryNormal=state.navRevision==frontierRetryId and not openOnly and room:GetType()==RoomType.ROOM_DEFAULT
+    local slot,reason,deferred=nav.frontier(state.graph,state.id)
+    local retryNormal=hasFrontierRetry(state.navRevision) and not openOnly and room:GetType()==RoomType.ROOM_DEFAULT
     if retryNormal and reason=="known_frontiers_exhausted" then
-        slot=retryFrontier(room,info)
+        if state.tick>=state.exitRetryAt then slot=retryFrontier(room,info) end
         if slot then
             reason="open_unvisited_exit"
             state.frontierRetries[slot]=(state.frontierRetries[slot] or 0)+1
@@ -280,6 +289,9 @@ local function traverse(room,observed,p,openOnly)
             info.blocked[slot]=nil
             log("door_retry",{slot=slot,attempt=state.frontierRetries[slot],reason=reason})
         end
+    end
+    if not slot and deferred and not openOnly then
+        slot,reason=deferred,"return_to_blocked_frontier"
     end
     if slot==nil and room:GetType()==RoomType.ROOM_TREASURE then slot,reason=info.entrySlot,"treasure_return" end
     if openOnly then
@@ -300,7 +312,7 @@ local function traverse(room,observed,p,openOnly)
     state.navReason=reason
     local dest=slot and info.positions[slot]
     if not dest then return false end
-    local door=(state.navRevision==exitRetryId or state.navRevision==frontierRetryId)
+    local door=(state.navRevision==exitRetryId or hasFrontierRetry(state.navRevision))
         and room:IsClear() and room:GetType()==RoomType.ROOM_TREASURE
         and slot==info.entrySlot and room:GetDoor(slot)
     local canRecover=door and onScreen(door.Position) and door:IsOpen()
@@ -327,6 +339,9 @@ local function traverse(room,observed,p,openOnly)
     if offset>=-12 and across<10 then
         walk=nav.axis(p.Position,p.Position+facing*40)
         state.pending={from=state.id,slot=slot}
+        if state.navRevision==revisitId and retryNormal and not info.returnUsed and retryFrontier(room,info) then
+            state.pending.deferUntil=state.exitRetryAt
+        end
     else
         local step,reachable=nav.path(observed,p.Position,inside)
         local retryFloor=retryNormal and state.frontierRetries[slot] and openFrontier(room,info,slot)
