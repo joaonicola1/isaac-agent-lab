@@ -247,3 +247,42 @@ for direction,unit in pairs(directions) do
     assert(aimAt(enemy)==direction,"glancing shot with an exposed edge")
 end
 print("OK: optional wall aim in four directions, solid blockers, range, visibility and glancing contact")
+
+local pilot={Position=Vector(180,180),Velocity=Vector(0,0),ShotSpeed=1,FireDelay=0,TearRange=240}
+local field=setmetatable({width=9,height=9,rocks={}},{__index=room})
+for direction,unit in pairs(directions) do
+    local normal=Vector(-unit.Y,unit.X)
+    local crossing={Index=9,Position=pilot.Position+unit*100+normal*30,Velocity=normal*(-3),Size=10}
+    local function lead(history,tick,shot)
+        return policy.lead(field,pilot,{crossing},history,tick,shot)
+    end
+    local one,early=lead({},1)
+    assert(not early)
+    local two,second=lead(one,2)
+    assert(not second)
+    local _,aim=lead(two,3)
+    assert(aim and aim.direction==direction and aim.flight==10 and aim.miss==0)
+    assert(not select(2,lead(two,3,"up")),"preserve existing shot")
+    assert(not select(2,lead(two,4)),"missed observation")
+    field.rocks[field:GetGridIndex(pilot.Position+unit*60)]=true
+    assert(not select(2,lead(two,3)),"obstruction")
+    field.rocks={}
+    pilot.FireDelay=1
+    assert(not select(2,lead(two,3)),"cooldown")
+    pilot.FireDelay=0
+    pilot.TearRange=100
+    assert(not select(2,lead(two,3)),"range")
+    pilot.TearRange=240
+    pilot.ShotSpeed=2
+    assert(not select(2,lead(two,3)),"fast tear would arrive early")
+    pilot.ShotSpeed=1
+    pilot.Velocity=normal*4
+    assert(not select(2,lead(two,3)),"inherited lateral drift")
+    pilot.Velocity=Vector(0,0)
+    crossing.Velocity=normal*3
+    assert(not select(2,lead(two,3)),"turn away")
+    local turned=lead(one,2)
+    crossing.Velocity=normal*(-3)
+    assert(not select(2,lead(turned,3)),"reversal")
+end
+print("OK: optional lead, cooldown, movement, range, collision and visibility gaps")

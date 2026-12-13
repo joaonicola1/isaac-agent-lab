@@ -16,6 +16,7 @@ local pickupId="visible-pedestal-choice-v1"
 local exitRetryId="visible-treasure-exit-retry-v6"
 local frontierRetryId="visible-frontier-retry-v7"
 local wallAimId="visible-wall-aim-v2"
+local leadId="visible-lead-v1"
 local revisitId="visible-frontier-revisit-v8"
 local function hasFrontierRetry(revision)
     return revision==frontierRetryId or revision==revisitId
@@ -44,6 +45,7 @@ local function log(event,data)
     data.navigation_revision,data.pickup_revision=state.navRevision,state.pickupRevision
     data.obstacle_policy=state.obstaclePolicy
     data.aim_revision=state.aimRevision
+    data.lead_revision=state.leadRevision
     data.stage,data.stage_type,data.room_id=level:GetStage(),level:GetStageType(),level:GetCurrentRoomIndex()
     Isaac.DebugString("ISAAC_RUN "..json.encode(data))
 end
@@ -161,6 +163,7 @@ local function enter()
     state.skipped,state.covered,state.pedestals={},info.covered,{}
     state.navReason,state.exploreGoal,state.surveyCell=nil,nil,nil
     state.wallAimTicks=0
+    state.motion={}
     state.plateAttempts={}
     state.exitRetries,state.exitRetryAt,state.frontierRetries=0,info.deferUntil or 0,{}
     info.deferUntil=nil
@@ -206,6 +209,7 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED,function(_,continued)
         hpLoss=0,contactOverrides=0,policyId=policyId,choose=choose,notify=pair and pair.finish,
         runId=pair and pair.run_id,pair=pair,obstaclePolicy=obstaclePolicy,
         aimRevision=pair and pair.aim_revision==wallAimId and wallAimId or nil,
+        leadRevision=pair and pair.lead_revision==leadId and leadId or nil,
         pickupRevision=pair and pair.pickup_revision==pickupId and pickupId or nil,
         navRevision=pair and pair.navigation_revision=="visible-frontier-v2" and "visible-frontier-v2" or "visible-plate-retry-v3"}
     if wantsBreach then state.navRevision,state.usesBreach=revision,true end
@@ -699,6 +703,14 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
         state.poopTarget=poopCell
         if contactChanged then state.contactOverrides=state.contactOverrides+1 end
         if not walk and not shot and #projectiles==0 and state.mode~="dodge" then explore(observed,p) end
+        if state.leadRevision and p:HasWeaponType(WeaponType.WEAPON_TEARS) then
+            local lead
+            state.motion,lead=fight.lead(observed,p,targets,state.motion,state.tick,shot)
+            if lead then
+                shot=lead.direction
+                log("lead_aim",lead)
+            end
+        end
     elseif ctx and ctx.session.task and ctx.session.task.phase=="retreat" and handleBreach(ctx) then
         -- Keep retreating even when the rock disappears before the bomb entity is gone.
     elseif not room:IsClear() then
