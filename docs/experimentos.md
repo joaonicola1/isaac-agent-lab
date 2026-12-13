@@ -1,5 +1,19 @@
 # Experimentos
 
+## Partidas completas pareadas
+
+Comparamos as versões congeladas V2 e V3, uma tentativa por versão em cada uma de três seeds de desenvolvimento. O motor iniciou cada tentativa em uma sala inicial natural do Basement I após selecionar a seed e regenerar o primeiro andar. O controlador e o auditor foram armados após conferir a seed e o estado inicial. Isaac no Normal iniciou com três corações, uma bomba e o D6 disponibilizado pelo perfil de desenvolvimento. Rota e coleta usaram o mesmo controlador nos dois braços. O lote medido rodou em uma sessão silenciada após duas inicializações técnicas descartadas antes de qualquer tentativa.
+
+| Seed | Fim V2 / V3 | Salas visitadas e limpas, por versão | Dano V2 / V3 (meios corações) | Colecionáveis adquiridos V2 / V3 |
+| --- | --- | ---: | ---: | --- |
+| `BQES Q2CZ` | Morte na sala do chefe · morte na sala do chefe | 7 visitadas, 3 limpas | 6 · 6 | Nenhum · nenhum |
+| `BLNS PPBG` | Travamento na exploração · travamento na exploração | 5 visitadas, 2 limpas | 3 · 1 | Lost Contact (213) · Big Chubby (473) |
+| `BDAX 6YTT` | Travamento na sala de armadilha · travamento na sala de armadilha | 3 visitadas, 0 limpas | 0 · 0 | Nenhum · nenhum |
+
+Nenhuma versão saiu do primeiro andar ou derrotou um chefe. A V3 perdeu sete meios corações, contra nove da V2, e mudou o movimento por risco de contato em 147 ticks, 121 na primeira seed e 26 na segunda. Todo o saldo favorável de dano veio da segunda seed. As duas versões permaneceram sem progresso por 5.400 ticks nas mesmas salas nas duas seeds com travamento.
+
+A seed global, a seed do andar, a sala inicial e o inventário coincidiram dentro dos pares. O motor gerou variantes diferentes da sala de chefe na primeira seed (Duke of Flies e Dangle) e colecionáveis distintos na segunda. Essas diferenças limitam a atribuição causal e o teste serve como triagem de partidas completas. Os itens da tabela foram confirmados pelo aumento no inventário. [Controlador, empacotamento e auditoria](../benchmark/NATURAL_RUN.md)
+
 ## Diagnóstico das mudanças de esquiva
 
 A captura original registrou 402 mudanças de movimento da V2 em relação à V1. Ela guarda totais por tentativa, sem o tick de cada mudança ou a fonte de cada dano. Dos cinco meios corações adicionais da V2, quatro vieram da d.75. Nessa sala, a V1 perdeu dois meios corações em todas as tentativas e a V2 perdeu quatro em duas tentativas.
