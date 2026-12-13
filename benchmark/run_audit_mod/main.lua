@@ -6,6 +6,7 @@ local d6 = CollectibleType.COLLECTIBLE_D6
 local function emit(event, data)
     local level = game:GetLevel()
     run.seq = run.seq + 1
+    data.run_id = run.id
     data.event, data.seq, data.tick = event, run.seq, game:GetFrameCount()
     data.stage, data.stage_type = level:GetStage(), level:GetStageType()
     data.room_id, data.visit = level:GetCurrentRoomIndex(), run.visit
@@ -136,7 +137,13 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
     ids = ids or itemIds()
     run = {seq=0, visit=0, counts={}, contacts={}, resources={}, actives={}}
     local player = Isaac.GetPlayer(0)
-    emit("start", {seed=game:GetSeeds():GetStartSeedString(), continued=continued,
+    local pair, seeds = _G.IsaacAgentPair, game:GetSeeds()
+    if not continued and type(pair) == "table" and type(pair.run_id) == "string"
+        and pair.run_id:match("%S") and type(pair.seed) == "number" and math.tointeger(pair.seed)
+        and (pair.seed & 0xffffffff) == (seeds:GetStartSeed() & 0xffffffff) then
+        run.id = pair.run_id
+    end
+    emit("start", {seed=seeds:GetStartSeedString(), continued=continued,
                    player_type=player:GetPlayerType(), difficulty=game.Difficulty, challenge=game.Challenge})
     room()
     scanInventory(player, true)

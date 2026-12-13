@@ -79,3 +79,11 @@ Em empate, o agente mantém um alvo alcançável. A busca de caminho trata as c�
 Ativos e ofertas de identidade desconhecida preservam a preferência por distância. Sob Curse of the Blind, os IDs dos pedestais ficam ocultos para a política e para seu evento de escolha. Se a extensão disponibilizar `IsBlind()`, o agente também respeita esse indicador por pedestal. Na API base, trata os pedestais das salas de tesouro de andar alternativo como desconhecidos. Disfarces adicionais introduzidos por mods podem exigir detecção própria.
 
 Execute `lua benchmark/test_full_run_policy.lua` para reproduzir a regressão. A captura antiga demonstra a coleta do Orb. A preferência corrigida e o desvio da célula foram testados no controlador com geometria simulada.
+
+### Integridade dos registros por tentativa
+
+Passe uma única tentativa a `benchmark/run_audit.py`. O auditor aceita uma captura parcial desde o início e mantém os finais ausentes como `null`. Um controlador presente deve começar com `ISAAC_RUN start`. Os dois inícios devem preceder o primeiro término se os dois canais estiverem presentes. A ordem dos callbacks pode variar. Um controlador travado seguido de uma saída manual, por exemplo, conserva os dois desfechos.
+
+No modo de lote, o observador copia o `run_id` disponível no início da partida quando a seed do driver coincide com a do jogo. O leitor exige que o identificador permaneça estável em cada fluxo e confere as seeds e os identificadores disponíveis. Reserve IDs distintos por tentativa dentro de cada lote. Capturas antigas sem ID no observador continuam legíveis. Em arquivos legados, o leitor não consegue distinguir todas as misturas possíveis de duas partidas na mesma seed. Preserve as fronteiras originais de captura e não use fragmentos concatenados como uma única tentativa.
+
+Para exercitar os casos de sequência, rode `python -m unittest discover -s benchmark -p test_attempt_boundary.py`. A verificação do identificador no mod está em `benchmark/test_run_audit.lua`.
