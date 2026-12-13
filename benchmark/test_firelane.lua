@@ -36,6 +36,22 @@ assert(walk == nil and shot == "right" and mode == "aligned")
 local hostile = {Position=Vector(100,100), Velocity=Vector(-6,0)}
 walk, shot, mode = decide({hostile})
 assert((walk=="up" or walk=="down") and shot=="right" and mode=="dodge")
+local gate = dofile("benchmark/room_mod/threat_gate.lua")
+assert(gate.isThreat(Vector(0,20), Vector(0,-8)))
+assert(not gate.isThreat(Vector(20,23), Vector(-3,0)))
+local grazing = {Position=Vector(80,123), Velocity=Vector(-3,0)}
+walk, shot, mode = decide({grazing})
+assert(walk and shot == "right" and mode == "dodge")
+local rejected, queries
+walk, shot, mode, rejected, queries = policy.decide(room, player, {target}, {grazing}, gate.isThreat)
+assert(not walk and shot == "right" and mode == "aligned" and rejected == 1 and queries == 1)
+walk, shot, mode, rejected, queries = policy.decide(room, player, {target}, {grazing}, function() return true end)
+assert(walk and mode == "dodge" and rejected == 0 and queries == 1)
+walk, shot, mode, rejected, queries = decide({grazing})
+assert(walk and mode == "dodge" and rejected == 0 and queries == 0)
+local imminent = {Position=Vector(68,100), Velocity=Vector(-4,0)}
+walk, shot, mode, rejected, queries = policy.decide(room, player, {target}, {imminent}, function() return false end)
+assert(walk and shot == "right" and mode == "dodge" and rejected == 0 and queries == 0)
 player.TearRange = 130
 walk, shot, mode = decide()
 assert(walk == "right" and not shot and mode=="reposition")

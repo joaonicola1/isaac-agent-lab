@@ -7,11 +7,13 @@ local variant, roomKey, roomName, move, shoot
 local A = ButtonAction
 local autoStart = false
 local firelane = include("firelane")
+local threatGate = include("threat_gate")
 local activePolicy = firelane.id
-local policyTicks
+local policyTicks, modelRejections, modelQueries, previousHealth, healthLoss
 local walks = {left=A.ACTION_LEFT, right=A.ACTION_RIGHT, up=A.ACTION_UP, down=A.ACTION_DOWN}
 local shots = {left=A.ACTION_SHOOTLEFT, right=A.ACTION_SHOOTRIGHT, up=A.ACTION_SHOOTUP, down=A.ACTION_SHOOTDOWN}
 local variants, condition, fixedVariant = {}, 1, false
+local conditions = {}
 local projectileKeys, projectileCount, projectilePeak
 local obstaclesByType = {}
 for name, id in pairs(GridEntityType) do
@@ -40,6 +42,7 @@ end
 local function log(kind, extra)
     extra.event, extra.attempt, extra.wall_ms = kind, attempt, Isaac.GetTime()
     extra.policy = activePolicy
+    extra.condition = condition
     Isaac.DebugString("ISAAC_BENCH " .. json.encode(extra))
 end
 
@@ -54,8 +57,20 @@ end
 
 local function startPilot(arguments)
     if phase ~= "off" then return end
-    if (arguments or ""):match("^%s*legacy%f[%W]") then activePolicy = "legacy" end
-    for id in (arguments or ""):gmatch("%d+") do variants[#variants + 1] = tonumber(id) end
+    arguments = arguments or ""
+    if arguments:match("^%s*legacy%f[%W]") then activePolicy = "legacy" end
+    if arguments:match("^%s*ab%f[%W]") then
+        local first, second = arguments:match("^%s*ab%s+(%d+)%s+(%d+)%s*$")
+        if not first or tonumber(first) == tonumber(second) then
+            note("usage: isaacpilot ab ROOM1 ROOM2 (distinct variants)")
+            return
+        end
+        variants = {tonumber(first), tonumber(first), tonumber(second), tonumber(second)}
+        conditions = {firelane.id, threatGate.id, threatGate.id, firelane.id}
+        goal = 6
+    else
+        for id in arguments:gmatch("%d+") do variants[#variants + 1] = tonumber(id) end
+    end
     fixedVariant = #variants > 0
     variant = variants[condition] or 1
     change("initial")
@@ -103,7 +118,7 @@ local function decide(player)
             and screen.Y < Isaac.GetScreenHeight() then
             local delta = entity.Position - player.Position
             if entity:IsActiveEnemy(false) and not entity:HasEntityFlags(EntityFlag.FLAG_FRIENDLY) then
-                if activePolicy == firelane.id then enemies[#enemies + 1] = entity end
+                if activePolicy ~= "legacy" then enemies[#enemies + 1] = entity end
                 local distance = delta:Length()
                 if distance < nearest then
                     nearest = distance
@@ -114,7 +129,7 @@ local function decide(player)
                     end
                 end
             elseif entity.Type == EntityType.ENTITY_PROJECTILE then
-                if activePolicy == firelane.id and not entity:ToProjectile():HasProjectileFlags(ProjectileFlags.CANT_HIT_PLAYER) then
+                if activePolicy ~= "legacy" and not entity:ToProjectile():HasProjectileFlags(ProjectileFlags.CANT_HIT_PLAYER) then
                     projectiles[#projectiles + 1] = entity
                 end
                 local vel = entity.Velocity - player.Velocity
@@ -132,10 +147,13 @@ local function decide(player)
         end
     end
     projectilePeak = math.max(projectilePeak, hostile)
-    if activePolicy == firelane.id then
-        local walk, shot, mode = firelane.decide(game:GetRoom(), player, enemies, projectiles)
+    if activePolicy ~= "legacy" then
+        local gate = activePolicy == threatGate.id and threatGate.isThreat or nil
+        local walk, shot, mode, rejected, queries = firelane.decide(game:GetRoom(), player, enemies, projectiles, gate)
         move, shoot = walks[walk], shots[shot]
         policyTicks[mode] = policyTicks[mode] + 1
+        modelRejections = modelRejections + rejected
+        modelQueries = modelQueries + queries
         return
     end
     if threatMove then move = threatMove end
@@ -147,6 +165,10 @@ mod:AddCallback(ModCallbacks.MC_INPUT_ACTION, function(_, entity, hook, action)
     if hook == InputHook.GET_ACTION_VALUE then return chosen and 1.0 or 0.0 end
     return chosen
 end)
+
+local function health(player)
+    return player:GetHearts() + player:GetSoulHearts()
+end
 
 local function fightStart()
     local desc = game:GetLevel():GetCurrentRoomDesc().Data
@@ -163,14 +185,16 @@ local function fightStart()
     change("combat")
     projectileKeys, projectileCount, projectilePeak = {}, 0, 0
     policyTicks = {aligned=0, dodge=0, reposition=0, search=0}
+    previousHealth, healthLoss, modelRejections, modelQueries = health(Isaac.GetPlayer(0)), 0, 0, 0
     local grid, obstacles = roomObstacles(game:GetRoom())
     log("start", {room=roomKey, name=roomName, enemies=game:GetRoom():GetAliveEnemiesCount(), grid=grid, obstacles=obstacles,
-                  player_type=Isaac.GetPlayer(0):GetPlayerType(), difficulty=game.Difficulty})
+                  player_type=Isaac.GetPlayer(0):GetPlayerType(), difficulty=game.Difficulty, starting_hp=previousHealth})
     if attempt == goal + 1 then
         note("closed d." .. variant)
         if variants[condition + 1] then
             condition = condition + 1
             variant, roomKey, attempt = variants[condition], nil, 0
+            activePolicy = conditions[condition] or activePolicy
             note("measure d." .. variant)
             change("reset")
         else
@@ -200,10 +224,14 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE, function()
             end
         end
     elseif phase == "combat" then
+        local currentHealth = health(player)
+        healthLoss = healthLoss + math.max(0, previousHealth - currentHealth)
+        previousHealth = currentHealth
         if room:IsClear() or player:IsDead() or age >= timeout then
             local outcome = room:IsClear() and "clear" or (player:IsDead() and "death" or "timeout")
             log("end", {outcome=outcome, ticks=age, hostile_projectiles=projectileCount,
-                        peak_projectiles=projectilePeak, policy_ticks=policyTicks})
+                        peak_projectiles=projectilePeak, policy_ticks=policyTicks, hp_loss=healthLoss,
+                        model_rejections=modelRejections, model_queries=modelQueries})
             -- Revive only after recording a terminal death, for the following trial.
             if player:IsDead() then player:Revive() end
             change("reset")

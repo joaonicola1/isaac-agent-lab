@@ -82,19 +82,29 @@ local function route(room, player, enemies, reach)
     end
 end
 
-local function dodge(room, player, projectiles)
+local function dodge(room, player, projectiles, threatGate)
     local earliest, incoming = 13, nil
+    local rejected, queries = 0, 0
     for _, p in ipairs(projectiles) do
         local delta, vel = p.Position - player.Position, p.Velocity - player.Velocity
         local speed = vel:LengthSquared()
         if speed > 0 then
             local time = -delta:Dot(vel) / speed
             if time >= 0 and time <= 12 and time < earliest and (delta + vel * time):Length() <= 24 then
-                earliest, incoming = time, p
+                local allowed = true
+                if threatGate and time > 3 then
+                    queries = queries + 1
+                    allowed = threatGate(delta, vel)
+                end
+                if allowed then
+                    earliest, incoming = time, p
+                else
+                    rejected = rejected + 1
+                end
             end
         end
     end
-    if not incoming then return end
+    if not incoming then return nil, rejected, queries end
     local best, choice = -math.huge, nil
     for _, step in ipairs(steps) do
         local trial = player.Position + Vector(step[1] * 22, step[2] * 22)
@@ -105,17 +115,17 @@ local function dodge(room, player, projectiles)
             if separation > best then best, choice = separation, step[3] end
         end
     end
-    return choice
+    return choice, rejected, queries
 end
 
-function policy.decide(room, player, enemies, projectiles)
+function policy.decide(room, player, enemies, projectiles, threatGate)
     local reach = math.max(32, player.TearRange - 12)
     local shot, nearest = lane(room, player.Position, enemies, reach)
-    local evade = dodge(room, player, projectiles)
-    if evade then return evade, shot, "dodge" end
-    if shot and nearest >= 64 then return nil, shot, "aligned" end
+    local evade, rejected, queries = dodge(room, player, projectiles, threatGate)
+    if evade then return evade, shot, "dodge", rejected, queries end
+    if shot and nearest >= 64 then return nil, shot, "aligned", rejected, queries end
     local walk = #enemies > 0 and route(room, player, enemies, reach) or nil
-    return walk, shot, walk and "reposition" or "search"
+    return walk, shot, walk and "reposition" or "search", rejected, queries
 end
 
 return policy
