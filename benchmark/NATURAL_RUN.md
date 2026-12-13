@@ -101,3 +101,19 @@ Execute `python tests/check_benchmark_lua.py` para comparar os comandos da V6 e 
 Com `visible-frontier-revisit-v8`, o agente pode lembrar que deixou uma saída aberta e inédita marcada como bloqueada. A lembrança só fica registrada quando o jogo confirma a saída por outra porta. Primeiro ele termina as rotas normais e a exploração das salas grandes. Quando essas opções acabam, pode voltar pelos caminhos conhecidos uma vez por sala a cada andar. O motivo de navegação é `return_to_blocked_frontier`. Ao chegar, ele descarta o lembrete e a lógica da V7 volta a verificar a porta com as observações atuais.
 
 O teste em `benchmark/test_full_run_policy.lua` simula o que acontece depois da volta pela entrada. Nos quatro casos anteriores, todas as revisões encontraram a sala alternativa. Só a V8 voltou para chegar ao chefe. Em 24 variações adicionais, a V8 entrou na sala do chefe 24 vezes e a V7 nenhuma. O custo total passou de 24 para 96 revisitas. A maior sequência da V8 foi de quatro revisitas antes de uma descoberta. As duas revisões são opcionais. Esses resultados medem navegação com movimento simplificado, sem combate nem vitória no jogo.
+
+### Mira experimental em alvos junto à parede
+
+No driver de partidas, defina `IsaacAgentPair.aim_revision = "visible-wall-aim-v2"` antes do início da partida. Omita o campo para usar o controle. A opção é independente da navegação V8. A verificação normal de alcance e alinhamento continua valendo. Se a linha de projétil até o eixo central do alvo falhar, o agente testa até meio ponto dentro da borda voltada para ele, descontando o desvio lateral. O centro precisa estar em piso livre ou poço. A segunda linha precisa estar livre dentro da sala e os pontos consultados precisam estar visíveis.
+
+O evento `wall_aim` marca a primeira seleção dessa linha na visita. O campo `wall_aim_ticks` em `progress` conta as decisões que a selecionaram na visita. Para medir disparos e dano efetivo, registre separadamente a emissão do projétil e o efeito no alvo.
+
+Execute `python tests/check_benchmark_lua.py` para verificar as quatro direções, trajetórias de raspão, visibilidade, alcance, poços e rochas. No motor, uma bateria exploratória usou navegação V8 e combate V3. Cada linha abaixo teve uma tentativa por configuração, com limite de 900 atualizações. Os números de vida representam meios corações perdidos.
+
+| Sala preparada | Controle | Com mira de borda | Vida perdida, controle → experimental |
+| --- | --- | --- | --- |
+| Cellar II, 277 | Limite | Limpa em 196 | 1 → 0 |
+| Flooded Caves I, 563 | Limite | Limpa em 258 | 0 → 1 |
+| Flooded Caves I, 563, Dr. Fetus | Limite | Limpa em 151 | 0 → 2 |
+
+As posições iniciais dos dois inimigos de parede coincidiram em cada par. As seeds internas das salas diferiram e outros inimigos puderam variar. A primeira tentativa de correção, restrita a uma célula de parede sólida, atingiu o limite nos três cenários. A V2 ainda precisa de mais repetições e partidas completas para medir o efeito sobre dano e avanço de andar.

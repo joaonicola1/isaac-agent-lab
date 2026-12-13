@@ -193,3 +193,57 @@ assert(compare()[10].break_flight>priced.break_flight,"slower tears take longer 
 player.ShotSpeed=1
 local approaching={Position=player.Position+Vector(30,0),Velocity=Vector(-6,0)}
 assert(compare({approaching})[3]=="dodge","the new cost cannot preempt a projectile dodge")
+
+
+-- A visible enemy on floor can overlap the projectile boundary. Exercise the
+-- entire controller, including whether the firing position planner accepts it.
+GridCollisionClass.COLLISION_PIT=1
+local arena=setmetatable({width=9,height=9,rocks={}},{__index=room})
+function arena:IsVisiblePoint(p) return not self.hidden end
+function arena:GetGridCollisionAtPos(p)
+    if self:GetGridIndex(p)==self.targetCell then return self.terrain end
+    return self.rocks[self:GetGridIndex(p)] and 3 or 0
+end
+function arena:CheckLine(a,b,kind)
+    for i=0,100 do
+        local p=a+(b-a)*(i/100)
+        if self:GetGridCollisionAtPos(p)==3 or (kind==3 and (p-Vector(180,180)):Dot(self.unit)>=self.boundary) then
+            return false,p
+        end
+    end
+    return true
+end
+local shooter={Position=Vector(180,180),Velocity=Vector(0,0),TearRange=260}
+local function aimAt(enemy)
+    local _,shot=policy.decide(arena,shooter,{enemy},{})
+    return shot
+end
+for direction,unit in pairs(directions) do
+    local enemy={Position=shooter.Position+unit*155,Size=13}
+    arena.unit,arena.boundary=unit,150
+    arena.WallAim=false
+    assert(not aimAt(enemy),"historical centre check must fail")
+    arena.WallAim=true
+    assert(aimAt(enemy)==direction,"aim at exposed target")
+    arena.targetCell,arena.terrain=arena:GetGridIndex(enemy.Position),1
+    assert(aimAt(enemy)==direction,"a visible enemy over a pit")
+    arena.terrain=3
+    assert(not aimAt(enemy),"a solid cell may not be treated as a pit")
+    arena.targetCell=nil
+    local cell=arena:GetGridIndex(shooter.Position+unit*120)
+    arena.rocks[cell]=true
+    assert(not aimAt(enemy),"rock directly before enemy")
+    arena.rocks[cell]=nil
+    arena.hidden=true
+    assert(not aimAt(enemy),"reject offscreen endpoint")
+    arena.hidden=false
+    shooter.TearRange=140
+    assert(not aimAt(enemy),"preserve original range")
+    shooter.TearRange=260
+    arena.boundary=145
+    enemy.Position=enemy.Position+Vector(-unit.Y,unit.X)*11
+    assert(not aimAt(enemy),"do not use the full radius for a glancing shot")
+    arena.boundary=154
+    assert(aimAt(enemy)==direction,"glancing shot with an exposed edge")
+end
+print("OK: optional wall aim in four directions, solid blockers, range, visibility and glancing contact")
