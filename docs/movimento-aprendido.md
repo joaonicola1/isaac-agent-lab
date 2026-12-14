@@ -4,6 +4,8 @@ O controlador atual estima a posição futura mantendo a velocidade do inimigo. 
 
 O primeiro modelo usa 30 capturas de desenvolvimento com 20.762 observações de sala. Delas extraímos 6.089 exemplos de treino em oito seeds e 171 de validação em outras duas. Uma seed responde por 4.814 exemplos de treino. Os exemplos se sobrepõem no tempo. A unidade de comparação é a seed.
 
+Veja a continuação em [Retreino automático e experimento com comandos do NitroGen](ciclo-automatico.md).
+
 ## O que o modelo aprende
 
 A cada observação, o extrator considera um inimigo visível movendo-se em direção à linha de tiro com o mesmo sentido lateral por três atualizações. Estima o tempo de voo para uma lágrima comum, arredonda ao tick mais próximo e espera de 1 a 15 ticks. Só produz um exemplo se o alvo continuar visível sem lacuna, troca de sala ou mudança de identidade. O desaparecimento de inimigos deixa alguns movimentos fora da análise.
