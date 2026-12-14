@@ -95,6 +95,8 @@ def read_trace(path):
     if path.suffix == ".log":
         with path.open(encoding="utf-8", errors="replace") as f:
             for line in f:
+                if any(k in line for k in ('Error in "', "stack traceback", "Lua Error", "invalid_weights")):
+                    raise ValueError("engine error in capture")
                 _, marker, payload = line.partition("ISAAC_MOTION ")
                 if marker:
                     yield json.loads(payload)

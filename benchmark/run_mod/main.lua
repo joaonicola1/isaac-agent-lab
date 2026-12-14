@@ -218,7 +218,7 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED,function(_,continued)
         selected=pair.policy
     end
     if search and (game:GetLevel():GetStage()~=LevelStage.STAGE1_1 or (selected~="v2" and selected~="v3")) then return end
-    if pair and pair.lead_revision==learnedId and not validMotion(motionWeights) then
+    if pair and (pair.lead_revision==learnedId or pair.compare_motion==true) and not validMotion(motionWeights) then
         Isaac.DebugString("ISAAC_RUN_MODULE "..json.encode({module="run_motion",ready=false,reason="invalid_weights"}))
         return
     end
@@ -1006,7 +1006,21 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
         state.combatEvading=evading
         if state.leadRevision and p:HasWeaponType(WeaponType.WEAPON_TEARS) then
             local lead
-            state.motion,lead=fight.lead(observed,p,targets,state.motion,state.tick,shot,state.predictor)
+            if state.pair and state.pair.compare_motion==true then
+                state.shadow=state.shadow or {weights=motionWeights,queries=0}
+                local model=state.predictor or state.shadow
+                local before=model.queries
+                local history,base=fight.lead(observed,p,targets,state.motion,state.tick,shot)
+                local _,trained=fight.lead(observed,p,targets,state.motion,state.tick,shot,model)
+                state.motion=history
+                if state.predictor then lead=trained else lead=base end
+                if model.queries>before or base or trained then
+                    log("shadow",{queries=model.queries-before,control=base and base.direction or "-",
+                        first=trained and trained.direction or "-"})
+                end
+            else
+                state.motion,lead=fight.lead(observed,p,targets,state.motion,state.tick,shot,state.predictor)
+            end
             if lead then
                 shot=lead.direction
                 log("lead_aim",lead)

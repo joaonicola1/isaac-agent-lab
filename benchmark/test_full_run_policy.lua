@@ -100,10 +100,10 @@ do
     local tears=true
     function player:HasWeaponType(kind) return tears and kind==WeaponType.WEAPON_TEARS end
     enemy.Position,enemy.Velocity=Vector(200,144),Vector(0,-3)
-    local function trial(revision,normal)
+    local function trial(revision,normal,compare)
         tears=normal
         IsaacAgentPair={seed=-7,run_id="S2-V3",policy="v3",finish=finish,
-            aim_revision="visible-wall-aim-v2",lead_revision=revision}
+            aim_revision="visible-wall-aim-v2",lead_revision=revision,compare_motion=compare}
         start(false)
         local function right()
             return hooks[8](nil,{ToPlayer=function() return player end},0,ButtonAction.ACTION_SHOOTRIGHT)
@@ -126,6 +126,18 @@ do
     assert(trial("visible-lead-v1",true)==1)
     assert(trial("visible-lead-ridge-v1",true)==1)
     assert(events[#events].motion_queries==1)
+    for _,revision in ipairs({"visible-lead-v1","visible-lead-ridge-v1"}) do
+        local before=#events
+        assert(trial(revision,true,true)==1)
+        local comparisons=0
+        for i=before+1,#events do
+            if events[i].event=="shadow" then
+                assert(events[i].control=="right" and events[i].first=="right" and events[i].queries==1)
+                comparisons=comparisons+1
+            end
+        end
+        assert(comparisons==1)
+    end
     local function observe(flag)
         IsaacAgentPair={seed=-7,run_id="motion",policy="v3",finish=finish,record_motion=flag}
         start(false)
