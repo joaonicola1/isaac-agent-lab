@@ -175,6 +175,7 @@ local function enter()
     state.trapRoute=nil
     state.hazardSince,state.rewardWait=nil,{}
     state.plateAttempts={}
+    state.returnRetries=0
     state.plateWait,state.plateRoute,state.combatEvading=nil,nil,nil
     state.exitRetries,state.exitRetryAt,state.frontierRetries=0,info.deferUntil or 0,{}
     info.deferUntil=nil
@@ -482,6 +483,23 @@ local function traverse(room,observed,p,openOnly)
             state.focus=nil
             info.blocked[slot]=nil
             log("door_retry",{slot=slot,attempt=state.frontierRetries[slot],reason=reason})
+        elseif state.plateExit and state.tick>=state.exitRetryAt and state.returnRetries<2
+            and info.entrySlot and info.links[info.entrySlot] and info.blocked[info.entrySlot] then
+            -- A path from the last combat position can fail. Re-evaluate the graph
+            -- from the new position, without inventing an unvisited destination.
+            local back=room:GetDoor(info.entrySlot)
+            if back and onScreen(back.Position) and back:IsOpen() and not back:IsLocked() then
+                info.blocked[info.entrySlot]=nil
+                local via=nav.frontier(state.graph,state.id)
+                if via==info.entrySlot then
+                    slot,reason=via,"open_return_path"
+                    state.returnRetries=state.returnRetries+1
+                    state.focus=nil
+                    log("door_retry",{slot=slot,attempt=state.returnRetries,reason=reason})
+                else
+                    info.blocked[info.entrySlot]=true
+                end
+            end
         end
     end
     if not slot and deferred and not openOnly then

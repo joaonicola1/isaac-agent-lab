@@ -688,3 +688,50 @@ do
     assert(trial(name,3,1)==0,"do not route to a locked door without keys")
     print("OK: plate path requires explicit activation, a pressed switch and retracted spikes")
 end
+
+include=oldInclude
+dofile("benchmark/run_mod/main.lua")
+-- Cross into a dead end while another branch remains visible behind us.
+-- The initial route out fails. Check that a changed position can recover it.
+do
+    local left={Position=Vector(0,120),TargetRoomType=1,IsLocked=function() return false end,IsOpen=function() return true end}
+    local right={Position=Vector(240,120),TargetRoomType=1,IsLocked=left.IsLocked,IsOpen=left.IsOpen}
+    local branch={Position=Vector(120,40),TargetRoomType=5,IsLocked=left.IsLocked,IsOpen=left.IsOpen}
+    room.GetGridEntity=function() return nil end
+    room.GetDoor=function(_,slot)
+        if roomId==85 then
+            if slot==2 then return right elseif slot==1 then return branch end
+        elseif slot==0 then return left end
+    end
+    local function trial(enabled,reopens)
+        roomId=85
+        player.Position=Vector(200,120)
+        IsaacAgentPair={seed=-7,run_id="return",policy="v3",finish=finish,navigation_revision=v8,
+            plate_exit_revision=enabled and "visible-plate-exit-v1" or nil}
+        events={}
+        room.CheckLine=function() return true end
+        start(false)
+        hooks[3]()
+        roomId=86
+        player.Position=Vector(40,120)
+        hooks[2]()
+        player.Position=Vector(160,120)
+        room.CheckLine=function() return false end
+        hooks[3]()
+        player.Position=Vector(120,120)
+        room.CheckLine=function() return reopens end
+        for t=1,145 do hooks[3]() end
+        local count=0
+        for _,e in ipairs(events) do
+            if e.event=="door_retry" and e.reason=="open_return_path" then count=count+1 end
+        end
+        local move=hooks[8](nil,collider,InputHook.GET_ACTION_VALUE,ButtonAction.ACTION_LEFT)
+        IsaacAgentPair.stop()
+        return count,move
+    end
+    assert(trial(false,true)==0)
+    assert(trial(true,false)==2,"bound retries for a persistent block")
+    local count,leftward=trial(true,true)
+    assert(count==1 and leftward==1,"retry a visible return edge after a failed path")
+    print("OK: known return edge, fresh path after relocation and bounded failures")
+end

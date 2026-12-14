@@ -231,6 +231,19 @@ function search.chooseWithContact(room,player,enemies,projectiles,reference,shot
     return bestMove,bestMove~=reference,aimChanged,bestMove~=v2
 end
 
+-- Traversable spike tiles can still cost health. Reject a new path that
+-- crosses a visible hazard even if the engine reports no solid collision.
+local function exposed(room,path,radius)
+    if not room.HazardAt then return false end
+    for _,pos in ipairs(path) do
+        for _,axis in ipairs(actions) do
+            local point=Vector(pos.X+axis[2]*radius,pos.Y+axis[3]*radius)
+            if room:HazardAt(room:GetGridIndex(point)) then return true end
+        end
+    end
+    return false
+end
+
 -- Compare the predicted end of each nine-tick path. Keep the original shot
 -- and reject routes with a predicted collision, including moving projectiles.
 function search.keepDistance(room,player,enemies,projectiles,threats,reference,clearShot)
@@ -252,14 +265,16 @@ function search.keepDistance(room,player,enemies,projectiles,threats,reference,c
         local path=score(room,player,enemies,projectiles,a,speed,radius,true,true)
         local distance=math.sqrt(margin(path.path[horizon],horizon))
         local rank=0
-        if path.aimSafe and clearShot then
+        local safe=path.aimSafe and not exposed(room,path.path,radius)
+        if safe and clearShot then
             rank=lineRank(room,path.path,enemies,math.max(32,player.TearRange-12),clearShot)
         end
         -- Reward firing lanes only beyond the close-range escape zone.
-        return distance,path.aimSafe,rank
+        return distance,safe,rank
     end
-    local best,_,bestRank=evaluate(base)
-    if best>=100 then return reference,false end
+    local best,safeBase,bestRank=evaluate(base)
+    if safeBase and best>=100 then return reference,false end
+    if not safeBase then best=-1 end
     local move=reference
     for _,a in ipairs(actions) do
         if a~=base then

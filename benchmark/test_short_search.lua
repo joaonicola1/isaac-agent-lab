@@ -126,6 +126,10 @@ do
     room.block=function(p) return p.X<109 end
     assert(avoid(nil)~="left","no escape through walls")
     room.block=nil
+    room.GetGridIndex=function(_,pos) return pos.X end
+    room.HazardAt=function(_,x) return x<108 end
+    assert(avoid(nil)~="left" and avoid("left")~="left","avoid exposed spikes on walkable floor")
+    room.HazardAt=nil
     h.Position=Vector(300,120)
     assert(avoid("up")=="up","leave distant threats to regular combat")
     print("OK: distance respects walls, incoming projectiles and existing escapes")
