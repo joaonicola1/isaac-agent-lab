@@ -20,6 +20,7 @@ local leadId="visible-lead-v1"
 local trapId="visible-trap-detour-v1"
 local clearId="visible-clear-room-v1"
 local rewardId="visible-reward-v1"
+local lootId="visible-loot-fire-v1"
 local plateExitId="visible-plate-exit-v1"
 local combatId="visible-combat-distance-v1"
 local revisitId="visible-frontier-revisit-v8"
@@ -53,6 +54,7 @@ local function log(event,data)
     data.lead_revision=state.leadRevision
     data.trap_revision=state.trapRevision
     data.clear_revision,data.reward_revision=state.clearRevision,state.rewardRevision
+    data.loot_revision=state.lootRevision
     data.plate_exit_revision,data.combat_distance_revision=state.plateExit,state.combatDistance
     data.stage,data.stage_type,data.room_id=level:GetStage(),level:GetStageType(),level:GetCurrentRoomIndex()
     Isaac.DebugString("ISAAC_RUN "..json.encode(data))
@@ -175,6 +177,8 @@ local function enter()
     state.trapRoute=nil
     state.hazardSince,state.rewardWait=nil,{}
     state.plateAttempts={}
+    info.failedLoot=info.failedLoot or {}
+    state.loot,state.lootFireTicks,state.firingLoot=nil,{},false
     state.returnRetries,state.fireTicks,state.fireTarget=0,0,nil
     state.plateWait,state.plateRoute,state.combatEvading=nil,nil,nil
     state.exitRetries,state.exitRetryAt,state.frontierRetries=0,info.deferUntil or 0,{}
@@ -225,6 +229,7 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED,function(_,continued)
         trapRevision=pair and pair.trap_revision==trapId and trapId or nil,
         clearRevision=pair and pair.clear_revision==clearId and clearId or nil,
         rewardRevision=pair and pair.reward_revision==rewardId and rewardId or nil,
+        lootRevision=pair and pair.loot_revision==lootId and lootId or nil,
         plateExit=pair and pair.plate_exit_revision==plateExitId and plateExitId or nil,
         combatDistance=pair and pair.combat_distance_revision==combatId and selected=="v3" and combatId or nil,
         pickupRevision=pair and pair.pickup_revision==pickupId and pickupId or nil,
@@ -297,7 +302,87 @@ local function keepD6(p,id)
     return offer and current and offer.Type==ItemType.ITEM_ACTIVE and offer.Quality<current.Quality
 end
 
-local function collect(room,p,candidates)
+-- A fireplace can hurt Isaac on an otherwise traversable tile. Keep it out
+-- of both path searches, including the fallback that ignores path weights.
+local function guardFloor(room,fires)
+    if not next(fires) then return room end
+    return setmetatable({GetGridCollisionAtPos=function(_,pos)
+        if fires[room:GetGridIndex(pos)] then return GridCollisionClass.COLLISION_SOLID end
+        return room:GetGridCollisionAtPos(pos)
+    end},{__index=room})
+end
+
+local function abandonLoot(loot,reason)
+    state.graph[state.id].failedLoot[loot.key]={offer=loot.offer,fire=loot.fire,reason=reason}
+    state.skipped[loot.key]=true
+    state.loot=nil
+    log("pedestal_skip",{item_id=loot.id,grid=loot.grid,fire=loot.fire,reason=reason})
+end
+
+-- Use only current observations. A changed offer or a visibly cleared fire
+-- invalidates the previous failure. Room graph lifetime is one floor.
+local function guardLoot(room,p,key,id,target,fires)
+    local failed=state.graph[state.id].failedLoot
+    local old=failed[key]
+    local offer=id or "unknown"
+    if old then
+        local gone=old.fire and onScreen(room:GetGridPosition(old.fire)) and not fires[old.fire]
+        if old.offer==offer and not gone then
+            state.skipped[key]=true
+            log("pedestal_remember",{item_id=id,reason=old.reason,fire=old.fire})
+            return false
+        end
+        failed[key]=nil
+    end
+    local loot={key=key,id=id,offer=offer,grid=room:GetGridIndex(target),tick=state.tick}
+    state.loot=loot
+    local pos=p.Position
+    local delta=target-pos
+    local nearest
+    for cell,fire in pairs(fires) do
+        local offset=fire.Position-pos
+        local t=offset:Dot(delta)/math.max(1,delta:LengthSquared())
+        local dist=offset:LengthSquared()
+        if t>0 and t<=1 and (offset-delta*t):LengthSquared()<=32^2
+            and (not nearest or dist<nearest) then
+            loot.fire,nearest=cell,dist
+        end
+    end
+    if not loot.fire then return false end
+    local flame=fires[loot.fire]
+    local ticks=state.lootFireTicks[key] or 0
+    if flame.Variant~=0 or not p:HasWeaponType(WeaponType.WEAPON_TEARS) or ticks>=90 then
+        abandonLoot(loot,ticks>=90 and "fire_timeout" or "unsupported_fire")
+        return false
+    end
+    local d=flame.Position-pos
+    local horizontal=math.abs(d.X)>math.abs(d.Y)
+    local along=math.max(math.abs(d.X),math.abs(d.Y))
+    local across=math.min(math.abs(d.X),math.abs(d.Y))
+    local reach=math.max(40,p.TearRange-20)
+    if across<=10 and along<=reach then
+        shot=nav.axis(pos,flame.Position)
+        state.mode="pedestal_fire"
+        if ticks==0 or not state.firingLoot then
+            log("pedestal_fire",{item_id=id,grid=loot.grid,fire=loot.fire,direction=shot})
+        end
+        state.firingLoot=true
+    else
+        -- Align on the near side. Never aim a walking command at a lit tile.
+        local point=horizontal and Vector(pos.X,flame.Position.Y) or Vector(flame.Position.X,pos.Y)
+        if along>reach then point=flame.Position-d*(math.min(reach,100)/along) end
+        local step,ok=nav.path(room,pos,point)
+        if not ok or not step then
+            abandonLoot(loot,"fire_alignment")
+            return false
+        end
+        walk,state.mode,state.firingLoot=step,"pedestal_align",false
+    end
+    state.lootFireTicks[key]=ticks+1
+    return true
+end
+
+local function collect(room,p,candidates,fires)
     local count,ranked,hasBeam,hasOrb=0,state.pickupRevision~=nil,false,false
     if state.pickupRevision then
         for _,c in ipairs(candidates) do
@@ -341,6 +426,10 @@ local function collect(room,p,candidates)
             state.skipped[key]=true
             log("pedestal_skip",{item_id=id,reason="keep_d6_lower_quality_active"})
         end
+        if pedestal and state.lootRevision and not state.skipped[key] then
+            if guardLoot(room,p,key,id,e.Position,fires) then return true end
+            state.firingLoot=false
+        end
         if not state.skipped[key] then
             local route=room
             if ranked and count>1 and pedestal then route=avoidOtherPedestals(room,candidates,candidate) end
@@ -377,7 +466,9 @@ local function collect(room,p,candidates)
                     return true
                 end
             end
-            if pedestal and state.rewardRevision then
+            if pedestal and state.lootRevision then
+                abandonLoot(state.loot,reachable and "approach_timeout" or "no_visible_path")
+            elseif pedestal and state.rewardRevision then
                 log("pedestal_skip",{item_id=id,reason=reachable and "approach_timeout" or "no_visible_path"})
             end
             state.skipped[key]=true
@@ -789,7 +880,10 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
     state.tick=state.tick+1
     local p,room=Isaac.GetPlayer(0),game:GetRoom()
     if state.killed or p:IsDead() then finish("death",state.killed and "player_killed" or "player_dead"); return end
+    local before=state.hp
     local hp,n=syncHealth(p),p:GetCollectibleCount()
+    if state.loot and hp<before and n==state.nItems then abandonLoot(state.loot,"damage_during_approach") end
+    state.loot=nil
     if n~=state.nItems then
         state.progress=state.tick
         if state.focus and state.focus:match("^pedestal:") then state.skipped[state.focus]=true end
@@ -797,10 +891,13 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
     state.nItems=n
     walk,shot,bomb=nil,nil,false
     local liveBomb=false
-    local hazards,threats={},{}
+    local hazards,threats,fires={},{},{}
     local targets,projectiles,pickups={},{},{}
     for _,e in ipairs(Isaac.GetRoomEntities()) do
         if visible(e) then
+            if state.lootRevision and e.Type==EntityType.ENTITY_FIREPLACE and e.CollisionDamage>0 then
+                fires[room:GetGridIndex(e.Position)]=e
+            end
             if e:IsActiveEnemy(false) and not e:HasEntityFlags(EntityFlag.FLAG_FRIENDLY) then
                 targets[#targets+1]=e
                 if state.combatDistance and e.Type==EntityType.ENTITY_TICKING_SPIDER then threats[#threats+1]=e end
@@ -889,9 +986,13 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
     elseif not room:IsClear() then
         plates=pressurePlates(room)
         if not pressPlate(room,observed,p,plates,ctx) and not traverse(room,travel,p,true) then explore(travel,p) end
-    elseif not collect(observed,p,pickups) and not useTrap(room,observed,p) and not traverse(room,travel,p) then
-        explore(travel,p)
-        clearReturnFire(room,p,info)
+    else
+        local safe=guardFloor(observed,fires)
+        local safeTravel=guardFloor(travel,fires)
+        if not collect(safe,p,pickups,fires) and not useTrap(room,safe,p) and not traverse(room,safeTravel,p) then
+            explore(safeTravel,p)
+            clearReturnFire(room,p,info)
+        end
     end
     if state.tick%150==0 then
         local doors={}
