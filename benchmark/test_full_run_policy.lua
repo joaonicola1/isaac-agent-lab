@@ -703,7 +703,7 @@ do
             if slot==2 then return right elseif slot==1 then return branch end
         elseif slot==0 then return left end
     end
-    local function trial(enabled,reopens)
+    local function trial(enabled,reopens,flame)
         roomId=85
         player.Position=Vector(200,120)
         IsaacAgentPair={seed=-7,run_id="return",policy="v3",finish=finish,navigation_revision=v8,
@@ -719,6 +719,17 @@ do
         room.CheckLine=function() return false end
         hooks[3]()
         player.Position=Vector(120,120)
+        if flame then
+            EntityType.ENTITY_FIREPLACE=33
+            local fire={Type=33,Index=55,Variant=flame,HitPoints=4,Visible=true,
+                Color=enemy.Color,GetSprite=enemy.GetSprite,IsActiveEnemy=function() return false end,
+                Position=Vector(80,120),PositionOffset=Vector(0,0)}
+            Isaac.GetRoomEntities=function() return {fire} end
+            hooks[3]()
+            local firing=hooks[8](nil,collider,InputHook.GET_ACTION_VALUE,ButtonAction.ACTION_SHOOTLEFT)
+            assert(firing==((enabled and flame==0) and 1 or 0),"only the visible ordinary flame")
+            Isaac.GetRoomEntities=function() return {} end
+        end
         room.CheckLine=function() return reopens end
         for t=1,145 do hooks[3]() end
         local count=0
@@ -729,6 +740,9 @@ do
         IsaacAgentPair.stop()
         return count,move
     end
+    assert(trial(false,true,0)==0)
+    assert(trial(true,true,0)==0,"recheck a cleared obstruction without waiting for a retry")
+    assert(trial(true,true,1)==1,"leave other fire variants to normal navigation")
     assert(trial(false,true)==0)
     assert(trial(true,false)==2,"bound retries for a persistent block")
     local count,leftward=trial(true,true)
