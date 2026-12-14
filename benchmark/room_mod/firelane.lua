@@ -328,6 +328,10 @@ function policy.lead(room, player, enemies, previous, tick, currentShot, model)
                 local gain = 1
                 if model and player.ShotSpeed==1 and flight>=1 and flight<=15 then
                     gain = policy.motionGain(model,side,last,flight)
+                    if model.weights.context and model.scene then
+                        gain = model.weights.context(model.scene,room,player,enemies,enemy,
+                            horizontal,side,last,flight,gain)
+                    end
                 end
                 local lateral = side * flight * gain
                 local miss = math.abs(across + lateral - offset)
