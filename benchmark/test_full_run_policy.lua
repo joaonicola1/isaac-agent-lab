@@ -653,3 +653,38 @@ do
     end
     print("OK: boss exit follows the normal input hook, opt-in only, reset on entry")
 end
+
+-- The route crosses the cell next to a pressed plate. Engine weights still
+-- reject it, even when the visible spikes have retracted and the floor is free.
+do
+    GridEntityType.GRID_SPIKES,GridEntityType.GRID_SPIKES_ONOFF=8,9
+    local spike={State=1,GetType=function() return 9 end}
+    player.Position=Vector(120,120)
+    room.GetType=function() return RoomType.ROOM_DEFAULT end
+    room.GetDoor=function(_,slot) if slot==2 then return openDoor end end
+    room.GetGridEntity=function(_,i) if i==12 then return plate elseif i==13 then return spike end end
+    room.CheckLine=function() return false end
+    openDoor.Position=Vector(240,120)
+    local function trial(revision,pressed,retracted)
+        plate.State,spike.State=pressed,retracted
+        IsaacAgentPair={seed=-7,run_id="plate-return",policy="v3",finish=finish,plate_exit_revision=revision}
+        events={}
+        start(false)
+        for i=1,35 do hooks[3]() end
+        local right=hooks[8](nil,collider,InputHook.GET_ACTION_VALUE,ButtonAction.ACTION_RIGHT)
+        IsaacAgentPair.stop()
+        return right
+    end
+    local name="visible-plate-exit-v1"
+    assert(trial(nil,3,1)==0 and trial("unknown",3,1)==0)
+    assert(trial(name,3,1)==1)
+    assert(trial(name,0,1)==0 and trial(name,3,0)==0)
+    function player:GetNumKeys() return 2 end
+    openDoor.TargetRoomType=RoomType.ROOM_TREASURE
+    openDoor.IsLocked=function() return true end
+    openDoor.IsOpen=function() return false end
+    assert(trial(name,3,1)==1,"affordable visible treasure door")
+    function player:GetNumKeys() return 0 end
+    assert(trial(name,3,1)==0,"do not route to a locked door without keys")
+    print("OK: plate path requires explicit activation, a pressed switch and retracted spikes")
+end

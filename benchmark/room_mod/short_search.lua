@@ -231,4 +231,47 @@ function search.chooseWithContact(room,player,enemies,projectiles,reference,shot
     return bestMove,bestMove~=reference,aimChanged,bestMove~=v2
 end
 
+-- Compare the predicted end of each nine-tick path. Keep the original shot
+-- and reject routes with a predicted collision, including moving projectiles.
+function search.keepDistance(room,player,enemies,projectiles,threats,reference,clearShot)
+    local speed,radius=5*(player.MoveSpeed or 1),player.Size or 10
+    local function margin(pos,tick)
+        local nearest=math.huge
+        for _,h in ipairs(threats) do
+            local v=h.Velocity
+            local dx=pos.X-h.Position.X-v.X*tick
+            local dy=pos.Y-h.Position.Y-v.Y*tick
+            nearest=math.min(nearest,dx*dx+dy*dy)
+        end
+        return nearest
+    end
+    if margin(player.Position,0)>160^2 then return reference,false end
+    local base=actions[1]
+    for _,a in ipairs(actions) do if a[1]==reference then base=a end end
+    local function evaluate(a)
+        local path=score(room,player,enemies,projectiles,a,speed,radius,true,true)
+        local distance=math.sqrt(margin(path.path[horizon],horizon))
+        local rank=0
+        if path.aimSafe and clearShot then
+            rank=lineRank(room,path.path,enemies,math.max(32,player.TearRange-12),clearShot)
+        end
+        -- Reward firing lanes only beyond the close-range escape zone.
+        return distance,path.aimSafe,rank
+    end
+    local best,_,bestRank=evaluate(base)
+    if best>=100 then return reference,false end
+    local move=reference
+    for _,a in ipairs(actions) do
+        if a~=base then
+            local distance,safe,rank=evaluate(a)
+            local bothClear=best>=88 and distance>=88
+            if safe and ((bothClear and rank>bestRank) or
+                ((not bothClear or rank==bestRank) and distance>best)) then
+                best,bestRank,move=distance,rank,a[1]
+            end
+        end
+    end
+    return move,move~=reference
+end
+
 return search

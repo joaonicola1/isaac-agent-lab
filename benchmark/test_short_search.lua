@@ -112,3 +112,21 @@ body.Velocity=Vector(10,0)
 intent=table.pack(policy.decide(room,player,{body},{},nil,search.chooseWithContact))
 assert(intent[1]==nil and intent[3]=="aligned" and not intent[8],"preserve V2 when body is departing")
 print("OK: imminent contact, harmless enemy, projectile-protected escape, V2 fallback and independent counter")
+
+do
+    local h=entity(80,0,0,0)
+    h.CollisionDamage=1
+    local function avoid(ref,projectiles)
+        return search.keepDistance(room,player,{h},projectiles or {},{h},ref,policy.clearShot)
+    end
+    local way,changed=avoid(nil)
+    assert(way=="left" and changed,"move away while keeping the firing lane")
+    assert(avoid("left")=="left","already pulling back")
+    assert(avoid(nil,{entity(-27,0,0,0)})~="left","do not trade distance for a projectile hit")
+    room.block=function(p) return p.X<109 end
+    assert(avoid(nil)~="left","no escape through walls")
+    room.block=nil
+    h.Position=Vector(300,120)
+    assert(avoid("up")=="up","leave distant threats to regular combat")
+    print("OK: distance respects walls, incoming projectiles and existing escapes")
+end

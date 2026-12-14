@@ -333,4 +333,5 @@ function policy.lead(room, player, enemies, previous, tick, currentShot)
     return history, best
 end
 
+policy.clearShot=clearShot
 return policy
