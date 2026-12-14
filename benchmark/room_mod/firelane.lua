@@ -293,8 +293,9 @@ function policy.motionGain(model,side,last,flight)
     local current,prior=math.abs(side),math.abs(last)
     local band=current<2 and 0 or current<5 and 1 or 2
     local trend=current<prior-.25 and 1 or current>prior+.25 and 3 or 2
+    local gain=assert(model.weights[3*band+trend][math.floor(flight+.5)])
     model.queries=model.queries+1
-    return model.weights[3*band+trend][math.floor(flight+.5)]
+    return gain
 end
 
 -- Only fill an unused firing input. The caller keeps the movement and dodge.

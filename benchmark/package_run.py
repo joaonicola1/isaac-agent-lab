@@ -20,6 +20,15 @@ def package(policy: str, output: Path, *, break_poop: bool = False, selective_po
         stage.mkdir()
         for name in ("main.lua", "metadata.xml", "run_nav.lua", "run_breach.lua", "run_motion.lua"):
             shutil.copyfile(source / "run_mod" / name, stage / name)
+        if policy == "driver":
+            # Resolve the table at build time, outside the engine's callback loader.
+            controller = stage / "main.lua"
+            code = controller.read_text(encoding="utf-8")
+            weights = (stage / "run_motion.lua").read_text(encoding="utf-8")
+            if code.count('include("run_motion")') != 1:
+                raise ValueError("missing or ambiguous motion module")
+            inline = "(function()\n" + weights + "\nend)()"
+            controller.write_text(code.replace('include("run_motion")', inline), encoding="utf-8")
         shutil.copyfile(source / "room_mod" / "firelane.lua", stage / "run_firelane.lua")
         shutil.copyfile(source / "room_mod" / "short_search.lua", stage / "run_short_search.lua")
         settings = f'{{policy="{policy}", break_poop=true}}' if break_poop else f'"{policy}"'

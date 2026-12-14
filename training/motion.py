@@ -91,13 +91,26 @@ def export(weights):
             + "".join("    {" + ", ".join(map(str, row)) + "},\n" for row in weights) + "}\n")
 
 
+def read_trace(path):
+    if path.suffix == ".log":
+        with path.open(encoding="utf-8", errors="replace") as f:
+            for line in f:
+                _, marker, payload = line.partition("ISAAC_MOTION ")
+                if marker:
+                    yield json.loads(payload)
+    else:
+        with path.open(encoding="utf-8") as f:
+            for line in f:
+                yield json.loads(line)
+
+
 def run(files, train, test, output):
     if not train or not test or train & test:
         raise ValueError("provide nonempty disjoint seed groups")
     by_seed = defaultdict(list)
     seen, traces = set(), []
     for path in sorted(files):
-        events = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        events = list(read_trace(path))
         seeds = {e["numeric_seed"] for e in events}
         if len(seeds) != 1 or not seeds <= (train | test):
             raise ValueError(f"unexpected or mixed seeds in {path.name}")
@@ -136,7 +149,7 @@ if __name__ == "__main__":
     p.add_argument("--test", type=int, nargs="+", required=True)
     p.add_argument("--output", type=Path, required=True)
     args = p.parse_args()
-    paths = [f for d in args.directories for f in d.glob("*-motion.jsonl")]
+    paths = [f for d in args.directories for f in (sorted(d.glob("*-motion.jsonl")) if d.is_dir() else [d])]
     report = run(paths, set(args.train), set(args.test), args.output)
     traces = report.pop("traces")
     print(len(traces), "traces,", sum(t["frames"] for t in traces), "frames")

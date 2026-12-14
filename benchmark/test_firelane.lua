@@ -286,3 +286,22 @@ for direction,unit in pairs(directions) do
     assert(not select(2,lead(turned,3)),"reversal")
 end
 print("OK: optional lead, cooldown, movement, range, collision and visibility gaps")
+
+local model={weights=dofile("benchmark/run_mod/run_motion.lua"),queries=0}
+assert(policy.motionGain(model,1,2,1)==model.weights[1][1])
+assert(policy.motionGain(model,-2,-2,1.5)==model.weights[5][2])
+assert(policy.motionGain(model,5,3,15)==model.weights[9][15])
+assert(model.queries==3)
+local target={Index=4,Position=Vector(280,196),Velocity=Vector(0,-3),Size=10}
+local function afterHistory(m,shot)
+    local first=policy.lead(field,pilot,{target},{},1,nil,m)
+    local second=policy.lead(field,pilot,{target},first,2,nil,m)
+    return select(2,policy.lead(field,pilot,{target},second,3,shot,m))
+end
+assert(not afterHistory(nil))
+local fake={weights={[5]={[10]=.5}},queries=0}
+assert(afterHistory(fake).direction=="right" and fake.queries==1)
+assert(not afterHistory(fake,"left") and fake.queries==1)
+pilot.ShotSpeed=2
+assert(afterHistory(fake) and fake.queries==1)
+print("OK: opt-in learned lateral motion, speed fallback and shot priority")

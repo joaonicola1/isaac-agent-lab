@@ -124,6 +124,25 @@ do
     assert(trial(nil,true)==0 and trial("unknown",true)==0)
     assert(trial("visible-lead-v1",false)==0)
     assert(trial("visible-lead-v1",true)==1)
+    assert(trial("visible-lead-ridge-v1",true)==1)
+    assert(events[#events].motion_queries==1)
+    local function observe(flag)
+        IsaacAgentPair={seed=-7,run_id="motion",policy="v3",finish=finish,record_motion=flag}
+        start(false)
+        local last=#events
+        step()
+        local count=0
+        for i=last+1,#events do
+            local e=events[i]
+            if e.event=="motion" then
+                assert(e.numeric_seed==4294967289 and e.targets[1].id==enemy.Index and e.tick==1)
+                count=count+1
+            end
+        end
+        IsaacAgentPair.stop()
+        return count
+    end
+    assert(observe(true)==1 and observe(false)==0)
     print("OK: opt-in lead reaches input hook for normal tears only and resets on room entry")
 end
 room.GetGridEntity=function(_,i) if i==4 then return plate end end

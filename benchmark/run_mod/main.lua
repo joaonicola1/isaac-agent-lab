@@ -18,6 +18,18 @@ local frontierRetryId="visible-frontier-retry-v7"
 local wallAimId="visible-wall-aim-v2"
 local leadId="visible-lead-v1"
 local learnedId="visible-lead-ridge-v1"
+local motionWeights=setting=="driver" and include("run_motion") or nil
+local function validMotion(weights)
+    if type(weights)~="table" or #weights~=9 then return false end
+    for i=1,9 do
+        if type(weights[i])~="table" or #weights[i]~=15 then return false end
+        for h=1,15 do
+            local v=weights[i][h]
+            if type(v)~="number" or not (v>=0 and v<=1.5) then return false end
+        end
+    end
+    return true
+end
 local trapId="visible-trap-detour-v1"
 local clearId="visible-clear-room-v1"
 local rewardId="visible-reward-v1"
@@ -206,6 +218,10 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED,function(_,continued)
         selected=pair.policy
     end
     if search and (game:GetLevel():GetStage()~=LevelStage.STAGE1_1 or (selected~="v2" and selected~="v3")) then return end
+    if pair and pair.lead_revision==learnedId and not validMotion(motionWeights) then
+        Isaac.DebugString("ISAAC_RUN_MODULE "..json.encode({module="run_motion",ready=false,reason="invalid_weights"}))
+        return
+    end
     local revision=pair and pair.navigation_revision
     local obstaclePolicy=firstHitPoop and firstHitRevision or selectivePoop and selectiveRevision or (breakPoop and plainRevision or nil)
     if obstaclePolicy and pair and pair.obstacle_revision then
@@ -227,7 +243,7 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED,function(_,continued)
         runId=pair and pair.run_id,pair=pair,obstaclePolicy=obstaclePolicy,
         aimRevision=pair and pair.aim_revision==wallAimId and wallAimId or nil,
         leadRevision=pair and (pair.lead_revision==leadId or pair.lead_revision==learnedId) and pair.lead_revision or nil,
-        predictor=pair and pair.lead_revision==learnedId and {weights=include("run_motion"),queries=0} or nil,
+        predictor=pair and pair.lead_revision==learnedId and {weights=motionWeights,queries=0} or nil,
         trapRevision=pair and pair.trap_revision==trapId and trapId or nil,
         clearRevision=pair and pair.clear_revision==clearId and clearId or nil,
         rewardRevision=pair and pair.reward_revision==rewardId and rewardId or nil,
@@ -925,6 +941,18 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
                 if rank then pickups[#pickups+1]={priority=rank,hidden=hidden,distance=(e.Position-p.Position):LengthSquared(),entity=e} end
             end
         end
+    end
+    if state.pair and state.pair.record_motion==true and #targets>0 and p.ShotSpeed==1
+        and p:HasWeaponType(WeaponType.WEAPON_TEARS) then
+        local visibleTargets={}
+        for _,enemy in ipairs(targets) do
+            visibleTargets[#visibleTargets+1]={id=enemy.Index,npc=enemy.Type,variant=enemy.Variant,
+                x=enemy.Position.X,y=enemy.Position.Y,vx=enemy.Velocity.X,vy=enemy.Velocity.Y}
+        end
+        local level=game:GetLevel()
+        Isaac.DebugString("ISAAC_MOTION "..json.encode({event="motion",tick=state.tick,
+            numeric_seed=state.pair.seed & 0xffffffff,stage=level:GetStage(),room=level:GetCurrentRoomIndex(),
+            x=p.Position.X,y=p.Position.Y,targets=visibleTargets}))
     end
     local observed=observedRoom(room)
     local info=state.graph[state.id]
