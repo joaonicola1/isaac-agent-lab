@@ -175,7 +175,7 @@ local function enter()
     state.trapRoute=nil
     state.hazardSince,state.rewardWait=nil,{}
     state.plateAttempts={}
-    state.returnRetries=0
+    state.returnRetries,state.fireTicks,state.fireTarget=0,0,nil
     state.plateWait,state.plateRoute,state.combatEvading=nil,nil,nil
     state.exitRetries,state.exitRetryAt,state.frontierRetries=0,info.deferUntil or 0,{}
     info.deferUntil=nil
@@ -722,6 +722,38 @@ local function pressPlate(room,observed,p,plates,ctx)
     return false
 end
 
+-- After a failed return, an ordinary fireplace may close the only gap.
+-- Only interact with a nearby, aligned flame between Isaac and the visible exit.
+local function clearReturnFire(room,p,info)
+    local slot=info.entrySlot
+    if not state.plateExit or not slot or not info.blocked[slot] or not info.links[slot]
+        or room:GetType()~=RoomType.ROOM_DEFAULT or not p:HasWeaponType(WeaponType.WEAPON_TEARS) then return end
+    local door=room:GetDoor(slot)
+    if not door or not onScreen(door.Position) or not door:IsOpen() or door:IsLocked() then return end
+    local distance=(p.Position-door.Position):LengthSquared()
+    for _,e in ipairs(Isaac.GetRoomEntities()) do
+        if e.Type==EntityType.ENTITY_FIREPLACE and e.Variant==0 and visible(e) and e.HitPoints>0
+            and (e.Position-door.Position):LengthSquared()<distance then
+            local dx,dy=math.abs(e.Position.X-p.Position.X),math.abs(e.Position.Y-p.Position.Y)
+            if math.min(dx,dy)<=12 and math.max(dx,dy)<=80 and math.max(dx,dy)>=18 then
+                if state.fireTicks>=60 then return end
+                walk,shot,state.mode=nil,nav.axis(p.Position,e.Position),"return_fire"
+                if not state.fireTarget then
+                    log("return_fire",{slot=slot,direction=shot})
+                end
+                state.fireTarget,state.fireTicks=e.Index,state.fireTicks+1
+                return
+            end
+        end
+    end
+    if state.fireTarget then
+        state.fireTarget=nil
+        -- Recheck the physical path once after the obstruction changes.
+        info.blocked[slot],state.focus=nil,nil
+        log("return_recheck",{slot=slot})
+    end
+end
+
 -- In scrolling rooms walk to visible unvisited cells to bring more into view.
 local function explore(room,p)
     local current=room:GetGridIndex(p.Position)
@@ -859,6 +891,7 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
         if not pressPlate(room,observed,p,plates,ctx) and not traverse(room,travel,p,true) then explore(travel,p) end
     elseif not collect(observed,p,pickups) and not useTrap(room,observed,p) and not traverse(room,travel,p) then
         explore(travel,p)
+        clearReturnFire(room,p,info)
     end
     if state.tick%150==0 then
         local doors={}
