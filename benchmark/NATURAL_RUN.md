@@ -192,3 +192,31 @@ A partida natural com a primeira versão dessas opções derrotou Dingle, coleto
 Com a V8 e as opções acima, a busca de distância passou a rejeitar novas trajetórias sobre perigos visíveis. A navegação permite até duas novas tentativas por visita para uma porta de retorno visível, aberta e ligada a uma rota conhecida. Uma sala já limpa pode continuar bloqueada por uma fogueira comum. Se ela estiver próxima, alinhada e mais perto da saída que o jogador, o agente tenta apagá-la com lágrimas por até 60 atualizações e reavalia a passagem. Os eventos são `door_retry` com motivo `open_return_path`, `return_fire` e `return_recheck`.
 
 No primeiro reteste com os inimigos removidos e as duas fogueiras acesas, as duas versões ficaram presas. No último teste, com a ação para fogueiras, usamos a seed interna 32269885, retorno conhecido para a sala 85 e posições iniciais (121, 169) e (71, 162). A referência ficou parada até o limite de 300 atualizações nos dois casos. A candidata apagou a fogueira da direita e saiu sem dano em 222 atualizações nas duas tentativas. As trajetórias convergiram. A versão final ainda precisa de partidas naturais em outras seeds.
+
+## Como o agente decide quando há fogo entre Isaac e um item
+
+Na BKM9 4F0S, o caminho até Roid Rage passava por uma fogueira. A consulta de colisão permitia atravessar a célula. Na partida original, o agente perdeu três corações tentando chegar ao pedestal e o último meio coração ao voltar à sala. O erro era tratar todo piso transitável como seguro.
+
+O controlador local faz uma nova escolha a cada atualização do jogo. A instrução `IsaacAgentPair.loot_revision = "visible-loot-fire-v1"` habilita a proteção no driver. A opção fica desligada por padrão. Ela opera depois do combate, sobre as ofertas gratuitas que o agente vê.
+
+1. **Observar.** Identificar a posição do jogador, do pedestal e das fogueiras visíveis. Manter as células com fogo fora das rotas de aproximação.
+2. **Abrir a passagem.** Se uma chama comum estiver entre o jogador e o pedestal, alinhar Isaac e atirar lágrimas sem avançar. O jogo pode continuar indicando dano na base apagada. A animação de extinção da chama comum permite reavaliar o piso.
+3. **Reavaliar.** Recalcular o caminho após liberar a passagem. A coleta é confirmada no inventário. Em caso de dano durante a aproximação, de falha de caminho ou de esgotamento do limite de 90 atualizações para alinhamento e disparo, abandonar a tentativa.
+4. **Lembrar.** Cada sala do mapa do andar guarda o pedestal, a oferta observada, o obstáculo quando identificado e o motivo da falha. Ao voltar, pular a tentativa se o estado relevante não mudou. Reconsiderar se a oferta mudou ou a fogueira registrada desapareceu do local visível. Ao trocar de andar, descartar a memória. Um item oculto permanece desconhecido.
+
+Os eventos `pedestal_fire`, `pedestal_resume`, `pedestal_skip` e `pedestal_remember` permitem conferir a decisão. A memória é temporária. As mudanças entre versões vêm do código e dos testes. O classificador de projéteis treinado em Python é um experimento separado.
+
+### Evidência no motor
+
+O diagnóstico usou a sala 59 de Basement II, variante 31, seed interna 2568449281. O jogo sorteou itens diferentes. Só nos quatro testes preparados o driver colocou Roid Rage (14) no pedestal antes da primeira decisão. A fogueira original estava em (320, 280) e o item em (320, 200). A posição inicial foi (320, 398), salvo o caso lateral em (344, 398).
+
+| Cenário | Resultado observado |
+| --- | --- |
+| Referência da PR #28 | Perdeu meio coração. O teste encerrou no primeiro dano. |
+| Proteção com Isaac alinhado | Fogo apagando, contato, ganho confirmado. Sem dano. |
+| Proteção com deslocamento lateral | Mesma sequência. O inventário confirmou o ganho na transição de sala. Sem dano. |
+| Falha forçada e retorno | O diagnóstico removeu as lágrimas apenas na primeira visita. O agente desistiu ao atingir o limite, reconheceu o mesmo obstáculo ao voltar e saiu sem dano. |
+
+Na primeira implementação, a chama já estava apagada e o agente ainda esperava o indicador de dano mudar. O primeiro lote também trocava o item após a primeira decisão. Os quatro resultados da tabela vêm do reteste corrigido. São casos da mesma geometria, não quatro partidas independentes. A regra não cobre toda combinação de ataque, terreno e fogo.
+
+Execute `python tests/check_benchmark_lua.py` para conferir o comportamento sem abrir o jogo. O teste em `benchmark/test_full_run_policy.lua` verifica os comandos emitidos, a interrupção por dano, a revisita, a mudança de oferta e o isolamento da memória entre salas e andares.

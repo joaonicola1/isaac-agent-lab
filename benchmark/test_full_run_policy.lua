@@ -346,6 +346,85 @@ do
 end
 
 Isaac.GetRoomEntities=function() return {} end
+
+-- Real controller inputs for a free pedestal with a visible fireplace in front.
+do
+    EntityType.ENTITY_FIREPLACE=33
+    local priorPair,priorEntities=IsaacAgentPair,Isaac.GetRoomEntities
+    local item=pedestal(14,9,501)
+    local flame=pedestal(0,7,502)
+    flame.Type,flame.Variant,flame.CollisionDamage=33,0,1
+    Isaac.GetRoomEntities=function() return {item,flame} end
+    local function begin(enabled)
+        IsaacAgentPair={seed=-7,run_id="loot",policy="v3",finish=finish,
+            loot_revision=enabled and "visible-loot-fire-v1" or nil}
+        events={}
+        player.Position=room:GetGridPosition(5)
+        start(false)
+        step()
+    end
+    local function seen(event)
+        for _,e in ipairs(events) do if e.event==event then return e end end
+    end
+    local function revisit()
+        events={}
+        hooks[2]()
+        step()
+    end
+    local function input(action) return hooks[8](nil,{ToPlayer=function() return player end},0,action) end
+    begin(false)
+    assert(seen("pedestal") and not seen("pedestal_fire"))
+    IsaacAgentPair.stop()
+    begin(true)
+    assert(seen("pedestal_fire") and not seen("pedestal"))
+    assert(input(ButtonAction.ACTION_SHOOTRIGHT)==1 and input(ButtonAction.ACTION_RIGHT)==0)
+    for i=1,90 do step() end
+    assert(seen("pedestal_skip").reason=="fire_timeout")
+    revisit()
+    assert(seen("pedestal_remember") and not seen("pedestal_fire") and not seen("pedestal"))
+    local originalRoom=roomId
+    roomId=originalRoom+1
+    revisit()
+    assert(seen("pedestal_fire") and not seen("pedestal_remember"),"same grid, different room")
+    roomId=originalRoom
+    revisit()
+    assert(seen("pedestal_remember"),"the original failure persists across the round trip")
+    flame.CollisionDamage=0
+    revisit()
+    assert(seen("pedestal") and not seen("pedestal_remember"))
+    IsaacAgentPair.stop()
+    flame.CollisionDamage=1
+    begin(true)
+    local hp=player.hp
+    player.hp=hp-1
+    step()
+    assert(seen("pedestal_skip").reason=="damage_during_approach")
+    player.hp=hp
+    revisit()
+    assert(seen("pedestal_remember"))
+    item.SubType=24
+    revisit()
+    assert(seen("pedestal_fire") and not seen("pedestal_remember"))
+    local oldSprite=flame.GetSprite
+    flame.GetSprite=function() return {Color={A=1},GetAnimation=function() return "Dissapear3" end} end
+    step()
+    assert(flame.CollisionDamage==1 and seen("pedestal_resume"),"extinguished base retains collision damage")
+    flame.GetSprite=oldSprite
+    assert(seen("pedestal") and input(ButtonAction.ACTION_RIGHT)==1)
+    IsaacAgentPair.stop()
+    flame.Variant=1
+    begin(true)
+    assert(seen("pedestal_skip").reason=="unsupported_fire" and not seen("pedestal_fire"))
+    flame.Variant=0
+    level.stage=2
+    revisit()
+    assert(seen("pedestal_fire") and not seen("pedestal_remember"),"floor change drops old failures")
+    level.stage=1
+    IsaacAgentPair.stop()
+    IsaacAgentPair,Isaac.GetRoomEntities=priorPair,priorEntities
+    print("OK: guard fire, timeouts, revisit, damage, changed offer and safe pickup")
+end
+
 -- Synthetic floor inspired by room 59. Two open doors, one already traversed.
 -- Only the harness knows the scenario and applies the chosen movement at 4 px/tick.
 local v6,v7="visible-treasure-exit-retry-v6","visible-frontier-retry-v7"
