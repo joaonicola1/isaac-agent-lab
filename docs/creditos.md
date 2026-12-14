@@ -28,3 +28,7 @@ python scripts/extract_horfs.py caminho/anterior.log caminho/linha.log work/reco
 ```
 
 Revise os recortes antes de compartilhar. [Cuidados com dados locais](privacidade.md)
+
+## Trajetórias de combate
+
+Os arquivos [motion.csv](../examples/motion.csv) e [motion-pairs.csv](../examples/motion-pairs.csv) contêm medições próprias filtradas do Isaac em ambiente de teste. Identificadores numéricos de grupo substituem as seeds. Os pesos distribuídos usam apenas a partição inicial de treino. Os vídeos de terceiros e o NitroGen ficaram fora da base. Consulte o [protocolo e os limites](movimento-aprendido.md).

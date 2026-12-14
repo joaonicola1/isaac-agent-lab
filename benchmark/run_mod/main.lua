@@ -17,6 +17,19 @@ local exitRetryId="visible-treasure-exit-retry-v6"
 local frontierRetryId="visible-frontier-retry-v7"
 local wallAimId="visible-wall-aim-v2"
 local leadId="visible-lead-v1"
+local learnedId="visible-lead-ridge-v1"
+local motionWeights=setting=="driver" and include("run_motion") or nil
+local function validMotion(weights)
+    if type(weights)~="table" or #weights~=9 then return false end
+    for i=1,9 do
+        if type(weights[i])~="table" or #weights[i]~=15 then return false end
+        for h=1,15 do
+            local v=weights[i][h]
+            if type(v)~="number" or not (v>=0 and v<=1.5) then return false end
+        end
+    end
+    return true
+end
 local trapId="visible-trap-detour-v1"
 local clearId="visible-clear-room-v1"
 local rewardId="visible-reward-v1"
@@ -76,7 +89,7 @@ local function finish(outcome,reason)
     if state then
         local player=Isaac.GetPlayer(0)
         local hp=syncHealth(player)
-        log("end",{outcome=outcome,reason=reason,mode=state.mode,hp=hp,hp_loss=state.hpLoss,
+        log("end",{motion_queries=state.predictor and state.predictor.queries, outcome=outcome,reason=reason,mode=state.mode,hp=hp,hp_loss=state.hpLoss,
             contact_overrides=state.contactOverrides,items=player:GetCollectibleCount(),
             room_type=game:GetRoom():GetType(),terminal_hp_positive=outcome=="death" and hp>0})
         local notify=state.notify
@@ -205,6 +218,10 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED,function(_,continued)
         selected=pair.policy
     end
     if search and (game:GetLevel():GetStage()~=LevelStage.STAGE1_1 or (selected~="v2" and selected~="v3")) then return end
+    if pair and (pair.lead_revision==learnedId or pair.compare_motion==true) and not validMotion(motionWeights) then
+        Isaac.DebugString("ISAAC_RUN_MODULE "..json.encode({module="run_motion",ready=false,reason="invalid_weights"}))
+        return
+    end
     local revision=pair and pair.navigation_revision
     local obstaclePolicy=firstHitPoop and firstHitRevision or selectivePoop and selectiveRevision or (breakPoop and plainRevision or nil)
     if obstaclePolicy and pair and pair.obstacle_revision then
@@ -225,7 +242,8 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED,function(_,continued)
         hpLoss=0,contactOverrides=0,policyId=policyId,choose=choose,notify=pair and pair.finish,
         runId=pair and pair.run_id,pair=pair,obstaclePolicy=obstaclePolicy,
         aimRevision=pair and pair.aim_revision==wallAimId and wallAimId or nil,
-        leadRevision=pair and pair.lead_revision==leadId and leadId or nil,
+        leadRevision=pair and (pair.lead_revision==leadId or pair.lead_revision==learnedId) and pair.lead_revision or nil,
+        predictor=pair and pair.lead_revision==learnedId and {weights=motionWeights,queries=0} or nil,
         trapRevision=pair and pair.trap_revision==trapId and trapId or nil,
         clearRevision=pair and pair.clear_revision==clearId and clearId or nil,
         rewardRevision=pair and pair.reward_revision==rewardId and rewardId or nil,
@@ -924,6 +942,18 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
             end
         end
     end
+    if state.pair and state.pair.record_motion==true and #targets>0 and p.ShotSpeed==1
+        and p:HasWeaponType(WeaponType.WEAPON_TEARS) then
+        local visibleTargets={}
+        for _,enemy in ipairs(targets) do
+            visibleTargets[#visibleTargets+1]={id=enemy.Index,npc=enemy.Type,variant=enemy.Variant,
+                x=enemy.Position.X,y=enemy.Position.Y,vx=enemy.Velocity.X,vy=enemy.Velocity.Y}
+        end
+        local level=game:GetLevel()
+        Isaac.DebugString("ISAAC_MOTION "..json.encode({event="motion",tick=state.tick,
+            numeric_seed=state.pair.seed & 0xffffffff,stage=level:GetStage(),room=level:GetCurrentRoomIndex(),
+            x=p.Position.X,y=p.Position.Y,targets=visibleTargets}))
+    end
     local observed=observedRoom(room)
     local info=state.graph[state.id]
     local travel=observed
@@ -976,7 +1006,21 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
         state.combatEvading=evading
         if state.leadRevision and p:HasWeaponType(WeaponType.WEAPON_TEARS) then
             local lead
-            state.motion,lead=fight.lead(observed,p,targets,state.motion,state.tick,shot)
+            if state.pair and state.pair.compare_motion==true then
+                state.shadow=state.shadow or {weights=motionWeights,queries=0}
+                local model=state.predictor or state.shadow
+                local before=model.queries
+                local history,base=fight.lead(observed,p,targets,state.motion,state.tick,shot)
+                local _,trained=fight.lead(observed,p,targets,state.motion,state.tick,shot,model)
+                state.motion=history
+                if state.predictor then lead=trained else lead=base end
+                if model.queries>before or base or trained then
+                    log("shadow",{queries=model.queries-before,control=base and base.direction or "-",
+                        first=trained and trained.direction or "-"})
+                end
+            else
+                state.motion,lead=fight.lead(observed,p,targets,state.motion,state.tick,shot,state.predictor)
+            end
             if lead then
                 shot=lead.direction
                 log("lead_aim",lead)

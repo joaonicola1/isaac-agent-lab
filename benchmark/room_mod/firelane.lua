@@ -288,9 +288,19 @@ function policy.decide(room, player, enemies, projectiles, threatGate, shortSear
     return walk, shot, mode, rejected, queries
 end
 
+-- Same speed/trend bins and rounding as training/motion.py.
+function policy.motionGain(model,side,last,flight)
+    local current,prior=math.abs(side),math.abs(last)
+    local band=current<2 and 0 or current<5 and 1 or 2
+    local trend=current<prior-.25 and 1 or current>prior+.25 and 3 or 2
+    local gain=assert(model.weights[3*band+trend][math.floor(flight+.5)])
+    model.queries=model.queries+1
+    return gain
+end
+
 -- Only fill an unused firing input. The caller keeps the movement and dodge.
 -- Retain two visible velocities per entity, never a reference to the NPC.
-function policy.lead(room, player, enemies, previous, tick, currentShot)
+function policy.lead(room, player, enemies, previous, tick, currentShot, model)
     local history, best = {}, nil
     local ready = not currentShot and player.FireDelay <= 0 and player.ShotSpeed > 0
     for _, enemy in ipairs(enemies) do
@@ -315,11 +325,20 @@ function policy.lead(room, player, enemies, previous, tick, currentShot)
                 local flight = math.abs(along) / closing
                 local drift = 0.5 * (horizontal and player.Velocity.Y or player.Velocity.X)
                 local offset = drift * flight
-                local miss = math.abs(across + side * flight - offset)
+                local gain = 1
+                if model and player.ShotSpeed==1 and flight>=1 and flight<=15 then
+                    gain = policy.motionGain(model,side,last,flight)
+                end
+                local lateral = side * flight * gain
+                local miss = math.abs(across + lateral - offset)
                 local distance = speed * flight * sign
                 local path = horizontal and Vector(distance, offset) or Vector(offset, distance)
                 local endpoint = player.Position + path
                 local predicted = enemy.Position + v * flight
+                if gain ~= 1 then
+                    predicted = horizontal and Vector(predicted.X,enemy.Position.Y+lateral)
+                        or Vector(enemy.Position.X+lateral,predicted.Y)
+                end
                 if flight >= 1 and flight <= 15 and (not best or flight < best.flight)
                     and miss <= math.min(10, enemy.Size) and miss < math.abs(across - offset)
                     and path:Length() <= player.TearRange - 12

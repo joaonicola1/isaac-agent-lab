@@ -220,3 +220,7 @@ O diagnóstico usou a sala 59 de Basement II, variante 31, seed interna 25684492
 Na primeira implementação, a chama já estava apagada e o agente ainda esperava o indicador de dano mudar. O primeiro lote também trocava o item após a primeira decisão. Os quatro resultados da tabela vêm do reteste corrigido. São casos da mesma geometria, não quatro partidas independentes. A regra não cobre toda combinação de ataque, terreno e fogo.
 
 Execute `python tests/check_benchmark_lua.py` para conferir o comportamento sem abrir o jogo. O teste em `benchmark/test_full_run_policy.lua` verifica os comandos emitidos, a interrupção por dano, a revisita, a mudança de oferta e o isolamento da memória entre salas e andares.
+
+## Mira treinada com observações do jogo
+
+Veja o [treino de movimento](../docs/movimento-aprendido.md) para reproduzir os pesos, conferir os 16 combates válidos e gravar novas trajetórias. A versão treinada é experimental e requer ativação no driver.
