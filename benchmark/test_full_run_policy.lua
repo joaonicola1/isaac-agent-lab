@@ -653,3 +653,99 @@ do
     end
     print("OK: boss exit follows the normal input hook, opt-in only, reset on entry")
 end
+
+-- The route crosses the cell next to a pressed plate. Engine weights still
+-- reject it, even when the visible spikes have retracted and the floor is free.
+do
+    GridEntityType.GRID_SPIKES,GridEntityType.GRID_SPIKES_ONOFF=8,9
+    local spike={State=1,GetType=function() return 9 end}
+    player.Position=Vector(120,120)
+    room.GetType=function() return RoomType.ROOM_DEFAULT end
+    room.GetDoor=function(_,slot) if slot==2 then return openDoor end end
+    room.GetGridEntity=function(_,i) if i==12 then return plate elseif i==13 then return spike end end
+    room.CheckLine=function() return false end
+    openDoor.Position=Vector(240,120)
+    local function trial(revision,pressed,retracted)
+        plate.State,spike.State=pressed,retracted
+        IsaacAgentPair={seed=-7,run_id="plate-return",policy="v3",finish=finish,plate_exit_revision=revision}
+        events={}
+        start(false)
+        for i=1,35 do hooks[3]() end
+        local right=hooks[8](nil,collider,InputHook.GET_ACTION_VALUE,ButtonAction.ACTION_RIGHT)
+        IsaacAgentPair.stop()
+        return right
+    end
+    local name="visible-plate-exit-v1"
+    assert(trial(nil,3,1)==0 and trial("unknown",3,1)==0)
+    assert(trial(name,3,1)==1)
+    assert(trial(name,0,1)==0 and trial(name,3,0)==0)
+    function player:GetNumKeys() return 2 end
+    openDoor.TargetRoomType=RoomType.ROOM_TREASURE
+    openDoor.IsLocked=function() return true end
+    openDoor.IsOpen=function() return false end
+    assert(trial(name,3,1)==1,"affordable visible treasure door")
+    function player:GetNumKeys() return 0 end
+    assert(trial(name,3,1)==0,"do not route to a locked door without keys")
+    print("OK: plate path requires explicit activation, a pressed switch and retracted spikes")
+end
+
+include=oldInclude
+dofile("benchmark/run_mod/main.lua")
+-- Cross into a dead end while another branch remains visible behind us.
+-- The initial route out fails. Check that a changed position can recover it.
+do
+    local left={Position=Vector(0,120),TargetRoomType=1,IsLocked=function() return false end,IsOpen=function() return true end}
+    local right={Position=Vector(240,120),TargetRoomType=1,IsLocked=left.IsLocked,IsOpen=left.IsOpen}
+    local branch={Position=Vector(120,40),TargetRoomType=5,IsLocked=left.IsLocked,IsOpen=left.IsOpen}
+    room.GetGridEntity=function() return nil end
+    room.GetDoor=function(_,slot)
+        if roomId==85 then
+            if slot==2 then return right elseif slot==1 then return branch end
+        elseif slot==0 then return left end
+    end
+    local function trial(enabled,reopens,flame)
+        roomId=85
+        player.Position=Vector(200,120)
+        IsaacAgentPair={seed=-7,run_id="return",policy="v3",finish=finish,navigation_revision=v8,
+            plate_exit_revision=enabled and "visible-plate-exit-v1" or nil}
+        events={}
+        room.CheckLine=function() return true end
+        start(false)
+        hooks[3]()
+        roomId=86
+        player.Position=Vector(40,120)
+        hooks[2]()
+        player.Position=Vector(160,120)
+        room.CheckLine=function() return false end
+        hooks[3]()
+        player.Position=Vector(120,120)
+        if flame then
+            EntityType.ENTITY_FIREPLACE=33
+            local fire={Type=33,Index=55,Variant=flame,HitPoints=4,Visible=true,
+                Color=enemy.Color,GetSprite=enemy.GetSprite,IsActiveEnemy=function() return false end,
+                Position=Vector(80,120),PositionOffset=Vector(0,0)}
+            Isaac.GetRoomEntities=function() return {fire} end
+            hooks[3]()
+            local firing=hooks[8](nil,collider,InputHook.GET_ACTION_VALUE,ButtonAction.ACTION_SHOOTLEFT)
+            assert(firing==((enabled and flame==0) and 1 or 0),"only the visible ordinary flame")
+            Isaac.GetRoomEntities=function() return {} end
+        end
+        room.CheckLine=function() return reopens end
+        for t=1,145 do hooks[3]() end
+        local count=0
+        for _,e in ipairs(events) do
+            if e.event=="door_retry" and e.reason=="open_return_path" then count=count+1 end
+        end
+        local move=hooks[8](nil,collider,InputHook.GET_ACTION_VALUE,ButtonAction.ACTION_LEFT)
+        IsaacAgentPair.stop()
+        return count,move
+    end
+    assert(trial(false,true,0)==0)
+    assert(trial(true,true,0)==0,"recheck a cleared obstruction without waiting for a retry")
+    assert(trial(true,true,1)==1,"leave other fire variants to normal navigation")
+    assert(trial(false,true)==0)
+    assert(trial(true,false)==2,"bound retries for a persistent block")
+    local count,leftward=trial(true,true)
+    assert(count==1 and leftward==1,"retry a visible return edge after a failed path")
+    print("OK: known return edge, fresh path after relocation and bounded failures")
+end
