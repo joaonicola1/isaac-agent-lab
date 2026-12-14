@@ -18,7 +18,7 @@ def package(policy: str, output: Path, *, break_poop: bool = False, selective_po
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         stage = Path(temp) / "mod"
         stage.mkdir()
-        for name in ("main.lua", "metadata.xml", "run_nav.lua", "run_breach.lua"):
+        for name in ("main.lua", "metadata.xml", "run_nav.lua", "run_breach.lua", "run_motion.lua"):
             shutil.copyfile(source / "run_mod" / name, stage / name)
         shutil.copyfile(source / "room_mod" / "firelane.lua", stage / "run_firelane.lua")
         shutil.copyfile(source / "room_mod" / "short_search.lua", stage / "run_short_search.lua")

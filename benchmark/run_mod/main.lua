@@ -17,6 +17,7 @@ local exitRetryId="visible-treasure-exit-retry-v6"
 local frontierRetryId="visible-frontier-retry-v7"
 local wallAimId="visible-wall-aim-v2"
 local leadId="visible-lead-v1"
+local learnedId="visible-lead-ridge-v1"
 local trapId="visible-trap-detour-v1"
 local clearId="visible-clear-room-v1"
 local rewardId="visible-reward-v1"
@@ -76,7 +77,7 @@ local function finish(outcome,reason)
     if state then
         local player=Isaac.GetPlayer(0)
         local hp=syncHealth(player)
-        log("end",{outcome=outcome,reason=reason,mode=state.mode,hp=hp,hp_loss=state.hpLoss,
+        log("end",{motion_queries=state.predictor and state.predictor.queries, outcome=outcome,reason=reason,mode=state.mode,hp=hp,hp_loss=state.hpLoss,
             contact_overrides=state.contactOverrides,items=player:GetCollectibleCount(),
             room_type=game:GetRoom():GetType(),terminal_hp_positive=outcome=="death" and hp>0})
         local notify=state.notify
@@ -225,7 +226,8 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED,function(_,continued)
         hpLoss=0,contactOverrides=0,policyId=policyId,choose=choose,notify=pair and pair.finish,
         runId=pair and pair.run_id,pair=pair,obstaclePolicy=obstaclePolicy,
         aimRevision=pair and pair.aim_revision==wallAimId and wallAimId or nil,
-        leadRevision=pair and pair.lead_revision==leadId and leadId or nil,
+        leadRevision=pair and (pair.lead_revision==leadId or pair.lead_revision==learnedId) and pair.lead_revision or nil,
+        predictor=pair and pair.lead_revision==learnedId and {weights=include("run_motion"),queries=0} or nil,
         trapRevision=pair and pair.trap_revision==trapId and trapId or nil,
         clearRevision=pair and pair.clear_revision==clearId and clearId or nil,
         rewardRevision=pair and pair.reward_revision==rewardId and rewardId or nil,
@@ -976,7 +978,7 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
         state.combatEvading=evading
         if state.leadRevision and p:HasWeaponType(WeaponType.WEAPON_TEARS) then
             local lead
-            state.motion,lead=fight.lead(observed,p,targets,state.motion,state.tick,shot)
+            state.motion,lead=fight.lead(observed,p,targets,state.motion,state.tick,shot,state.predictor)
             if lead then
                 shot=lead.direction
                 log("lead_aim",lead)
