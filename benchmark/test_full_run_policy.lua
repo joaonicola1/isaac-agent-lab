@@ -398,8 +398,11 @@ do
     item.SubType=24
     revisit()
     assert(seen("pedestal_fire") and not seen("pedestal_remember"))
-    flame.CollisionDamage=0
+    local oldSprite=flame.GetSprite
+    flame.GetSprite=function() return {Color={A=1},GetAnimation=function() return "Dissapear3" end} end
     step()
+    assert(flame.CollisionDamage==1 and seen("pedestal_resume"),"extinguished base retains collision damage")
+    flame.GetSprite=oldSprite
     assert(seen("pedestal") and input(ButtonAction.ACTION_RIGHT)==1)
     IsaacAgentPair.stop()
     IsaacAgentPair,Isaac.GetRoomEntities=priorPair,priorEntities

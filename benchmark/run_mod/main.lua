@@ -304,6 +304,13 @@ end
 
 -- A fireplace can hurt Isaac on an otherwise traversable tile. Keep it out
 -- of both path searches, including the fallback that ignores path weights.
+local function litFire(e)
+    -- CollisionDamage stays positive on the burnt base. The in-game sprite
+    -- names its visible extinguishing animation "Dissapear" plus a suffix.
+    if e.Variant==0 and e:GetSprite():GetAnimation():match("^Dissapear") then return false end
+    return e.CollisionDamage>0
+end
+
 local function guardFloor(room,fires)
     if not next(fires) then return room end
     return setmetatable({GetGridCollisionAtPos=function(_,pos)
@@ -315,7 +322,7 @@ end
 local function abandonLoot(loot,reason)
     state.graph[state.id].failedLoot[loot.key]={offer=loot.offer,fire=loot.fire,reason=reason}
     state.skipped[loot.key]=true
-    state.loot=nil
+    state.loot,state.firingLoot=nil,false
     log("pedestal_skip",{item_id=loot.id,grid=loot.grid,fire=loot.fire,reason=reason})
 end
 
@@ -428,6 +435,7 @@ local function collect(room,p,candidates,fires)
         end
         if pedestal and state.lootRevision and not state.skipped[key] then
             if guardLoot(room,p,key,id,e.Position,fires) then return true end
+            if state.firingLoot then log("pedestal_resume",{item_id=id,reason="fire_no_longer_blocking"}) end
             state.firingLoot=false
         end
         if not state.skipped[key] then
@@ -895,7 +903,7 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
     local targets,projectiles,pickups={},{},{}
     for _,e in ipairs(Isaac.GetRoomEntities()) do
         if visible(e) then
-            if state.lootRevision and e.Type==EntityType.ENTITY_FIREPLACE and e.CollisionDamage>0 then
+            if state.lootRevision and e.Type==EntityType.ENTITY_FIREPLACE and litFire(e) then
                 fires[room:GetGridIndex(e.Position)]=e
             end
             if e:IsActiveEnemy(false) and not e:HasEntityFlags(EntityFlag.FLAG_FRIENDLY) then
