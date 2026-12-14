@@ -382,6 +382,13 @@ do
     assert(seen("pedestal_skip").reason=="fire_timeout")
     revisit()
     assert(seen("pedestal_remember") and not seen("pedestal_fire") and not seen("pedestal"))
+    local originalRoom=roomId
+    roomId=originalRoom+1
+    revisit()
+    assert(seen("pedestal_fire") and not seen("pedestal_remember"),"same grid, different room")
+    roomId=originalRoom
+    revisit()
+    assert(seen("pedestal_remember"),"the original failure persists across the round trip")
     flame.CollisionDamage=0
     revisit()
     assert(seen("pedestal") and not seen("pedestal_remember"))
@@ -404,6 +411,15 @@ do
     assert(flame.CollisionDamage==1 and seen("pedestal_resume"),"extinguished base retains collision damage")
     flame.GetSprite=oldSprite
     assert(seen("pedestal") and input(ButtonAction.ACTION_RIGHT)==1)
+    IsaacAgentPair.stop()
+    flame.Variant=1
+    begin(true)
+    assert(seen("pedestal_skip").reason=="unsupported_fire" and not seen("pedestal_fire"))
+    flame.Variant=0
+    level.stage=2
+    revisit()
+    assert(seen("pedestal_fire") and not seen("pedestal_remember"),"floor change drops old failures")
+    level.stage=1
     IsaacAgentPair.stop()
     IsaacAgentPair,Isaac.GetRoomEntities=priorPair,priorEntities
     print("OK: guard fire, timeouts, revisit, damage, changed offer and safe pickup")
