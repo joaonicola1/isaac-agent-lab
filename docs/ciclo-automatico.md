@@ -2,6 +2,8 @@
 
 A pergunta é se aprender com a trajetória dos inimigos melhora o combate na próxima partida. O laboratório testa essa hipótese e, separadamente, mede o que dá para prever conhecendo apenas os comandos de jogadores.
 
+Veja a próxima etapa em [treino com o contexto da sala](contexto-sala.md).
+
 ## Rodar sem abrir o jogo
 
 Na raiz do repositório, com Python 3.12, execute `python -m unittest discover -s tests -p test_learning_cycle.py -v`. O teste usa um adaptador sintético em pasta temporária. Exercita dois lotes, retomada, escolha de pesos, áudio, isolamento dos vídeos e rejeição de trajetórias repetidas. Os números dessa simulação só servem para testar o código.

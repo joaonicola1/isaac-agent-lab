@@ -169,3 +169,46 @@ class Learning(unittest.TestCase):
         rows = list(nitrogen_extract.chunks(out))
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0][0]["original_video"]["video_id"], "vid2")
+
+    def test_room_context_loop_resumes_and_detects_modified_data(self):
+        from training import context, context_loop, context_summary
+
+        def adapter(folder):
+            fixture(folder)
+            for path in folder.glob("S*-V3.log"):
+                target = json.loads(
+                    path.with_name(path.stem + "-motion.jsonl").read_text().splitlines()[0]
+                )["targets"][0]
+                lines = path.read_text().splitlines()
+                q = json.loads(lines[0].split("ISAAC_RUN ")[1])
+                q.update(
+                    event="room_query",
+                    frame=1,
+                    features=[1] + [0] * (context.SIZE - 1),
+                    room_id=1,
+                    stage=1,
+                    npc=1,
+                    variant=1,
+                    id=target["id"],
+                    axis="y",
+                    side=-2,
+                    origin=16,
+                    flight=2,
+                    base=0.8,
+                    gain=0.8,
+                )
+                lines.insert(1, "ISAAC_RUN " + json.dumps(q))
+                path.write_text("\n".join(lines) + "\n")
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            context_loop.run(root, adapter, limit=1, reserve_gib=0)
+            context_loop.run(root, adapter, limit=1, reserve_gib=0)
+            beta, state, _, history = context_loop.resume(root)
+            self.assertEqual(beta, context.ZERO)
+            self.assertEqual(state["n"], 8)
+            self.assertEqual(len(history), 2)
+            self.assertIn("16 consultas", context_summary.summarize(root))
+            (root / "batch-0000/validation.json").write_text("[]")
+            with self.assertRaisesRegex(ValueError, "changed validation"):
+                context_loop.resume(root)

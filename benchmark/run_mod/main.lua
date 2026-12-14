@@ -1011,7 +1011,12 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
                 local model=state.predictor or state.shadow
                 local before=model.queries
                 local history,base=fight.lead(observed,p,targets,state.motion,state.tick,shot)
+                if model.weights.context then
+                    model.scene={bullets=projectiles,hazards=hazards,fires=fires,items=pickups,
+                        walk=walk,mode=state.mode,log=log,frame=game:GetFrameCount()}
+                end
                 local _,trained=fight.lead(observed,p,targets,state.motion,state.tick,shot,model)
+                model.scene=nil
                 state.motion=history
                 if state.predictor then lead=trained else lead=base end
                 if model.queries>before or base or trained then
