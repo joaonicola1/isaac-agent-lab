@@ -279,6 +279,72 @@ IsaacAgentPair.pickup_revision=nil
 IsaacAgentPair.stop()
 print("OK: real offer IDs, swapped distance, quality/tie, stable target, detour and concealed identity")
 
+do
+    CollectibleType={COLLECTIBLE_D6=105}
+    EntityType.ENTITY_BOMB=4
+    local active=105
+    player.GetActiveItem=function() return active end
+    Isaac.GetItemConfig=function() return {GetCollectible=function(_,id)
+        return {Quality=id==105 and 4 or 1,Type=id==291 and ItemType.ITEM_ACTIVE or 1}
+    end} end
+    local function trial(enabled,id)
+        IsaacAgentPair={seed=-7,run_id="reward",policy="v3",finish=finish,
+            clear_revision=enabled and "visible-clear-room-v1" or nil,
+            reward_revision=enabled and "visible-reward-v1" or nil}
+        player.Position=room:GetGridPosition(6)
+        local item=pedestal(id,8,4)
+        Isaac.GetRoomEntities=function() return {item} end
+        events={}
+        start(false)
+        return item
+    end
+    local function seenEvent(kind)
+        for _,e in ipairs(events) do if e.event==kind then return e end end
+    end
+    trial(false,291)
+    step()
+    assert(seenEvent("pedestal").item_id==291)
+    trial(true,291)
+    step()
+    assert(seenEvent("pedestal_skip").reason=="keep_d6_lower_quality_active")
+    active=0
+    trial(true,291)
+    step()
+    assert(seenEvent("pedestal").item_id==291)
+    active=105
+    local concealedItem=trial(true,291)
+    curse=64
+    concealedItem.SubType=nil
+    setmetatable(concealedItem,{__index=function(_,k) if k=="SubType" then error("blind lookup") end end})
+    step()
+    assert(seenEvent("pedestal").item_id==nil and not seenEvent("pedestal_skip"))
+    curse=0
+    local check=room.CheckLine
+    room.CheckLine=function() return false end
+    trial(true,547)
+    step()
+    assert(seenEvent("pedestal_retry") and seenEvent("pedestal").item_id==547)
+    local collision=room.GetGridCollisionAtPos
+    room.GetGridCollisionAtPos=function() return 3 end
+    trial(true,547)
+    step()
+    assert(not seenEvent("pedestal_skip"))
+    room.CheckLine,room.GetGridCollisionAtPos=check,collision
+    step()
+    assert(seenEvent("pedestal").item_id==547)
+    local prize=trial(true,547)
+    local danger=pedestal(0,7,5)
+    danger.Type,danger.Velocity=4,Vector(0,0)
+    Isaac.GetRoomEntities=function() return {prize,danger} end
+    step()
+    assert(seenEvent("clear_hazard").walk=="left" and not seenEvent("pedestal"))
+    danger.Visible=false
+    step()
+    assert(seenEvent("pedestal").item_id==547)
+    IsaacAgentPair.stop()
+    print("OK: visible hazards, return to loot, D6 trade, blind offers and transient path failure")
+end
+
 Isaac.GetRoomEntities=function() return {} end
 -- Synthetic floor inspired by room 59. Two open doors, one already traversed.
 -- Only the harness knows the scenario and applies the chosen movement at 4 px/tick.

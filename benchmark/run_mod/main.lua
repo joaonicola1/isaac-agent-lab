@@ -18,6 +18,8 @@ local frontierRetryId="visible-frontier-retry-v7"
 local wallAimId="visible-wall-aim-v2"
 local leadId="visible-lead-v1"
 local trapId="visible-trap-detour-v1"
+local clearId="visible-clear-room-v1"
+local rewardId="visible-reward-v1"
 local revisitId="visible-frontier-revisit-v8"
 local function hasFrontierRetry(revision)
     return revision==frontierRetryId or revision==revisitId
@@ -48,6 +50,7 @@ local function log(event,data)
     data.aim_revision=state.aimRevision
     data.lead_revision=state.leadRevision
     data.trap_revision=state.trapRevision
+    data.clear_revision,data.reward_revision=state.clearRevision,state.rewardRevision
     data.stage,data.stage_type,data.room_id=level:GetStage(),level:GetStageType(),level:GetCurrentRoomIndex()
     Isaac.DebugString("ISAAC_RUN "..json.encode(data))
 end
@@ -167,6 +170,7 @@ local function enter()
     state.wallAimTicks=0
     state.motion={}
     state.trapRoute=nil
+    state.hazardSince,state.rewardWait=nil,{}
     state.plateAttempts={}
     state.exitRetries,state.exitRetryAt,state.frontierRetries=0,info.deferUntil or 0,{}
     info.deferUntil=nil
@@ -214,6 +218,8 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED,function(_,continued)
         aimRevision=pair and pair.aim_revision==wallAimId and wallAimId or nil,
         leadRevision=pair and pair.lead_revision==leadId and leadId or nil,
         trapRevision=pair and pair.trap_revision==trapId and trapId or nil,
+        clearRevision=pair and pair.clear_revision==clearId and clearId or nil,
+        rewardRevision=pair and pair.reward_revision==rewardId and rewardId or nil,
         pickupRevision=pair and pair.pickup_revision==pickupId and pickupId or nil,
         navRevision=pair and pair.navigation_revision=="visible-frontier-v2" and "visible-frontier-v2" or "visible-plate-retry-v3"}
     if wantsBreach then state.navRevision,state.usesBreach=revision,true end
@@ -252,7 +258,7 @@ local function desirability(p,e)
     if not pickup or pickup.Price~=0 then return end
     local v=pickup.Variant
     if v==PickupVariant.PICKUP_COLLECTIBLE then
-        if state.pickupRevision and concealed(pickup) then
+        if (state.pickupRevision or state.rewardRevision) and concealed(pickup) then
             if pickup:GetSprite():GetAnimation()~="Empty" then return 1,true end
         elseif pickup.SubType>0 then return 1 end
         return
@@ -274,6 +280,14 @@ local function avoidOtherPedestals(room,candidates,target)
         if blocked[room:GetGridIndex(pos)] then return GridCollisionClass.COLLISION_SOLID end
         return room:GetGridCollisionAtPos(pos)
     end},{__index=room})
+end
+
+local function keepD6(p,id)
+    if not id or p:GetActiveItem(0)~=CollectibleType.COLLECTIBLE_D6 then return false end
+    local config=Isaac.GetItemConfig()
+    local offer=config:GetCollectible(id)
+    local current=config:GetCollectible(CollectibleType.COLLECTIBLE_D6)
+    return offer and current and offer.Type==ItemType.ITEM_ACTIVE and offer.Quality<current.Quality
 end
 
 local function collect(room,p,candidates)
@@ -310,16 +324,33 @@ local function collect(room,p,candidates)
         local pedestal=e.Variant==PickupVariant.PICKUP_COLLECTIBLE
         local key=pedestal and ("pedestal:"..room:GetGridIndex(e.Position)) or ("pickup:"..e.Index)
         local id
-        if state.pickupRevision and pedestal then id=candidate.id
+        if candidate.hidden or (state.pickupRevision and pedestal) then id=candidate.id
         else id=e.SubType end
         if pedestal and state.pedestals[key] and
             (state.pedestals[key]~=(id or "unknown") or (candidate.hidden and e:ToPickup().Touched)) then
             state.skipped[key]=true
         end
+        if pedestal and state.rewardRevision and not state.skipped[key] and keepD6(p,id) then
+            state.skipped[key]=true
+            log("pedestal_skip",{item_id=id,reason="keep_d6_lower_quality_active"})
+        end
         if not state.skipped[key] then
             local route=room
             if ranked and count>1 and pedestal then route=avoidOtherPedestals(room,candidates,candidate) end
             local step,reachable=nav.path(route,p.Position,e.Position)
+            if pedestal and state.rewardRevision and not reachable then
+                local since=state.rewardWait[key]
+                if not since then
+                    state.rewardWait[key]=state.tick
+                    since=state.tick
+                    log("pedestal_retry",{item_id=id,reason="path_rejected"})
+                end
+                step,reachable=nav.visibleFloorPath(route,p.Position,e.Position,p.Size)
+                if not reachable and state.tick-since<15 then
+                    state.mode="pedestal_wait"
+                    return true
+                end
+            end
             if reachable then
                 local reason
                 if state.pickupRevision and pedestal then
@@ -338,6 +369,9 @@ local function collect(room,p,candidates)
                     walk=step
                     return true
                 end
+            end
+            if pedestal and state.rewardRevision then
+                log("pedestal_skip",{item_id=id,reason=reachable and "approach_timeout" or "no_visible_path"})
             end
             state.skipped[key]=true
         end
@@ -656,6 +690,7 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
     state.nItems=n
     walk,shot,bomb=nil,nil,false
     local liveBomb=false
+    local hazards={}
     local targets,projectiles,pickups={},{},{}
     for _,e in ipairs(Isaac.GetRoomEntities()) do
         if visible(e) then
@@ -666,8 +701,9 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
                 state.hpSeen[e.Index]=e.HitPoints
             elseif e.Type==EntityType.ENTITY_PROJECTILE and not e:ToProjectile():HasProjectileFlags(ProjectileFlags.CANT_HIT_PLAYER) then
                 projectiles[#projectiles+1]=e
-            elseif e.Type==EntityType.ENTITY_BOMB and state.usesBreach then
+            elseif e.Type==EntityType.ENTITY_BOMB and (state.usesBreach or state.clearRevision) then
                 liveBomb=true
+                if state.clearRevision then hazards[#hazards+1]=e end
             elseif e.Type==EntityType.ENTITY_PICKUP then
                 local rank,hidden=desirability(p,e)
                 if rank then pickups[#pickups+1]={priority=rank,hidden=hidden,distance=(e.Position-p.Position):LengthSquared(),entity=e} end
@@ -698,6 +734,7 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
         end
     end
     local plates
+    if #hazards==0 then state.hazardSince=nil end
     if (not room:IsClear() and #targets>0) or #projectiles>0 then
         local rejected,queries,changed,aimChanged,contactChanged,poopCell,decision
         walk,shot,state.mode,rejected,queries,changed,aimChanged,contactChanged,poopCell,decision=
@@ -722,6 +759,13 @@ mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
         end
     elseif ctx and ctx.session.task and ctx.session.task.phase=="retreat" and handleBreach(ctx) then
         -- Keep retreating even when the rock disappears before the bomb entity is gone.
+    elseif room:IsClear() and #hazards>0 and (not state.hazardSince or state.tick-state.hazardSince<90) then
+        walk=nav.clearRoomStep(observed,p.Position,p.Size,hazards)
+        state.mode=walk and "clear_evade" or "clear_wait"
+        if not state.hazardSince then
+            state.hazardSince=state.tick
+            log("clear_hazard",{count=#hazards,walk=walk or "stay"})
+        end
     elseif not room:IsClear() then
         plates=pressurePlates(room)
         if not pressPlate(room,observed,p,plates,ctx) and not traverse(room,travel,p,true) then explore(travel,p) end

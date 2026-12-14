@@ -154,3 +154,18 @@ Execute `python tests/check_benchmark_lua.py`. Na simulação com um pedestal qu
 Em três partidas de desenvolvimento com V8, combate V3, mira de borda e antecipação, houve três mortes, 16 salas limpas em 28 visitadas e uma passagem para o segundo andar. Essa passagem usou o caminho comum. A sala 277 de Cellar II, que antes travara na mesma seed interna, foi limpa em 270 atualizações sem perda de vida. As demais salas puderam variar entre partidas.
 
 Em quatro diagnósticos separados no motor, o controle desceu em 0/2 e a opção experimental em 2/2. O teste posicionou Isaac atrás do pedestal coletado em uma sala de chefe preparada e liberou o controle por até 240 atualizações. A contagem do desvio só começou depois da liberação. O chefe e o item puderam variar entre os braços. A amostra mede a saída dessa posição, sem avaliar o combate nem o progresso em partidas naturais.
+
+### Perigos e recompensas em salas limpas
+
+Duas opções independentes do driver permitem testar o comportamento depois de um combate. Omita os campos para manter a política anterior.
+
+- `IsaacAgentPair.clear_revision = "visible-clear-room-v1"` dá prioridade a se afastar dos perigos de explosão visíveis antes de voltar a coletar ou atravessar uma porta. O agente compara quatro direções com a posição atual e espera se já estiver afastado. A verificação usa o piso visível, o tamanho do personagem e o movimento dos perigos. O evento `clear_hazard` registra o início da reação. O limite de 90 atualizações evita uma espera indefinida.
+- `IsaacAgentPair.reward_revision = "visible-reward-v1"` preserva o D6 se o agente estiver prestes a buscar um ativo gratuito visível de qualidade inferior. Se a busca normal de caminho falhar para um pedestal gratuito, testa o piso visível e permite até 15 atualizações para uma nova tentativa. Registra `pedestal_retry` e `pedestal_skip` com o motivo. A regra ainda não estima sinergias nem decide quando usar o D6.
+
+Execute `python tests/check_benchmark_lua.py` para verificar a retomada da coleta, um caminho temporariamente bloqueado, o D6, um espaço de ativo vazio e itens ocultos.
+
+No motor, seis pares preparados alternaram a ordem das versões. A medição terminou ao sair da sala ou após 180 atualizações. Nos três pares com perigo, ambas coletaram três moedas. A referência perdeu um coração em uma tentativa e a candidata não perdeu vida. A coleta ocorreu após 23 atualizações nos três controles e após 85, 85 e 116 na candidata. A janela inicial de 85 atualizações não cobria a última coleta. Sem perigo, ambas pegaram a moeda na atualização 23.
+
+No teste com Flush!, o controle trocou o D6 e a candidata o manteve. Ambas coletaram Divorce Papers em caminho livre. Esse teste não reproduz a geometria da sala de Gemini em que o item foi deixado para trás. A amostra é pequena e mede situações preparadas.
+
+Na segunda partida natural da seed `CWH8 XJG0` deste teste, a sala 108 de Cellar II repetiu a variante 1000 e a seed interna 2970281315 da morte anterior. O agente registrou três perigos após limpar a sala, se afastou e voltou para pegar cinco moedas. Entrou e saiu com três corações. Na sala 95, ainda em combate, perdeu meio coração por explosão. O resultado da sala 108 mostra uma recuperação observada e não garante proteção durante lutas.
