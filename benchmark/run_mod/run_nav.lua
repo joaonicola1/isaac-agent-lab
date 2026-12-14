@@ -169,6 +169,35 @@ function nav.trapStep(room,pos,target,radius,tick,memory,step)
     return step,m
 end
 
+-- In a cleared room, keep a visible hazard between Isaac and loot from
+-- pulling the character back towards it. Scores are in game coordinates.
+function nav.clearRoomStep(room,pos,radius,hazards)
+    local function separation(point)
+        local best=math.huge
+        for _,h in ipairs(hazards) do
+            local dx,dy=point.X-h.Position.X,point.Y-h.Position.Y
+            local vx,vy=h.Velocity.X,h.Velocity.Y
+            local t=math.max(0,math.min(4,(dx*vx+dy*vy)/math.max(0.01,vx*vx+vy*vy)))
+            best=math.min(best,(dx-t*vx)^2+(dy-t*vy)^2)
+        end
+        return best
+    end
+    local current=separation(pos)
+    if current>=144^2 then return nil end
+    local best,walk=current,nil
+    for _,d in ipairs(axes) do
+        for _,length in ipairs({40,16}) do
+            local nextPos=Vector(pos.X+d[1]*length,pos.Y+d[2]*length)
+            if floorStrip(room,pos,nextPos,radius) then
+                local score=separation(nextPos)
+                if score>best then best,walk=score,nav.axis(pos,nextPos) end
+                break
+            end
+        end
+    end
+    return walk
+end
+
 function nav.visibleFloorPath(room,from,target,radius)
     local ground=setmetatable({CheckLine=function(_,a,b) return floorStrip(room,a,b,radius) end},{__index=room})
     return nav.path(ground,from,target)
