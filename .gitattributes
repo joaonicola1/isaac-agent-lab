@@ -1,0 +1,8 @@
+# A demo tem um template editável e uma página gerada por scripts/build_demo.py.
+/demo/template.html -linguist-documentation
+/index.html linguist-generated
+
+# Saídas do Vite copiadas por dashboard/ui/publish.mjs.
+/dashboard/index.html linguist-generated
+/dashboard/dashboard.css linguist-generated
+/dashboard/dashboard.js linguist-generated
